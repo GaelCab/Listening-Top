@@ -177,23 +177,21 @@ nav{border:0;gap:8px}
 nav button{border-radius:999px}
 nav .sel{background:linear-gradient(145deg,rgba(255,255,255,.28),rgba(255,255,255,.08)),color-mix(in srgb,var(--accent) 34%,transparent);color:var(--text)}
 </style></head><body><main>
-<div class="topbar"><button type="button" id="openMenu" aria-label="Abrir menú" aria-expanded="false" aria-controls="sideMenu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v2H4zm0 5h16v2H4zm0 5h16v2H4z"/></svg></button><h1>Tu música,<br><em>a tu medida.</em></h1></div>
+<div class="topbar"><button type="button" id="openMenu" aria-label="Abrir menú" aria-expanded="false" aria-controls="sideMenu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v2H4zm0 5h16v2H4zm0 5h16v2H4z"/></svg></button><div><h1>Tu música,<br><em>a tu medida.</em></h1><p class="m">Mezcla y reordena canciones según tus gustos hasta llenar el tiempo que elijas.</p></div></div>
 <div id="menuOverlay" hidden></div>
 <aside id="sideMenu" aria-label="Menú principal" aria-hidden="true">
 <div class="menuHead"><strong>Listening Top</strong><button type="button" id="closeMenu" aria-label="Cerrar menú">✕</button></div>
 <nav>
 <button type="button" data-menu="home">Inicio</button>
 <button type="button" data-menu="account">Mi cuenta</button>
-<button type="button" data-menu="connect">Conectar servicios</button>
+<button type="button" data-menu="offline">Sin conexión</button>
 <button type="button" data-menu="settings">Configuración</button>
-<button type="button" data-menu="activity">Actividad</button>
-<button type="button" data-menu="install">Instalar app</button>
 </nav>
-<p class="m">Tema, actividad e instalación están en Configuración.</p>
+
 </aside>
 <section class="panel" id="settingsPanel" aria-labelledby="settingsTitle" hidden>
 <h2 id="settingsTitle">Ajustes</h2>
-<p class="m">Elige la interfaz principal. Aquí añadiremos más ajustes después.</p>
+<p class="m">Tema, fondo, actividad e instalación.</p>
 <div class="themeOptions" role="group" aria-label="Tema de la interfaz">
 <button type="button" id="themeLight"><strong>Modo claro</strong><br><span class="m">Fondo blanco y acento cian</span></button>
 <button type="button" id="themeDark"><strong>Modo oscuro</strong><br><span class="m">Fondo oscuro, morado y rosa</span></button>
@@ -201,7 +199,7 @@ nav .sel{background:linear-gradient(145deg,rgba(255,255,255,.28),rgba(255,255,25
 <h3>Fondo personalizado</h3>
 <label class="row"><input type="checkbox" id="auroraToggle"><span><strong>Aurora viva</strong><br><span class="m">Fondo difuminado en movimiento, con colores de la portada que suena.</span></span></label>
 <h3>Actividad en este dispositivo</h3>
-<p class="m">Por ahora se guarda solo en este teléfono o navegador. Cuando conectemos Supabase, aquí podrás ver también la actividad general de la página y la app.</p>
+<p class="m">Solo se guarda en este dispositivo.</p>
 <div id="activitySummary" class="m"></div>
 <ul id="activityList" class="m"></ul>
 <button type="button" id="clearActivity">Borrar actividad local</button>
@@ -209,31 +207,27 @@ nav .sel{background:linear-gradient(145deg,rgba(255,255,255,.28),rgba(255,255,25
 <p class="m" id="installHint">En Android también puedes usar el menú del navegador y tocar “Instalar app” o “Añadir a pantalla principal”.</p>
 </section>
 <section class="panel homeView" aria-labelledby="noLoginTitle">
-<h2 id="noLoginTitle">Sin iniciar sesión</h2>
-<p class="m">Busca canciones por nombre o pega un link. Analizamos tus gustos sin entrar a tu cuenta; con solo tu usuario no podemos ver tu top ni tus “Me gusta”, porque son datos privados.</p>
-<div class="searchBox"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M15.5 14h-.79l-.28-.27a6.5 6.5 0 1 0-.7.7l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0A4.5 4.5 0 1 1 14 9.5 4.5 4.5 0 0 1 9.5 14z"/></svg><div class="searchWrap"><input type="text" id="searchQ" aria-label="Buscar canción" placeholder="Buscar canciones" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="suggestions"><div id="suggestions" role="listbox" hidden></div></div></div>
+<h2 id="noLoginTitle">Crea tu sesión</h2>
+<p class="m">Agrega canciones y analizamos su estilo y similitud para armar tu playlist.</p>
+<div class="searchBox"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M15.5 14h-.79l-.28-.27a6.5 6.5 0 1 0-.7.7l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0A4.5 4.5 0 1 1 14 9.5 4.5 4.5 0 0 1 9.5 14z"/></svg><div class="searchWrap"><input type="text" id="searchQ" aria-label="Buscar canción" placeholder="Escribe una canción, artista o pega un enlace" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="suggestions"><div id="suggestions" role="listbox" hidden></div></div></div>
 <div class="row linkRow"><input type="text" id="q" aria-label="Pegar link de canción" placeholder="O pega un link de Spotify, YouTube o SoundCloud"><button id="add">Añadir link</button></div>
 <details class="bulkBox"><summary>Pegar varias canciones o links</summary>
 <textarea id="bulk" aria-label="Varias canciones o enlaces" placeholder="Una por línea:&#10;Zoé - Vía Láctea&#10;https://open.spotify.com/track/...&#10;https://music.youtube.com/watch?v=..."></textarea>
-<div class="row"><button class="pri" id="importBulk">Analizar sin iniciar sesión</button><span class="m">Hasta 20 por vez. Se suman a Mis gustos; luego pulsa Crear playlist.</span></div></details>
-</section>
-<section class="steps homeView" aria-label="Cómo funciona">
-<div class="step"><b>1. Analiza</b><p class="m">Busca o pega canciones. “Analizar sin iniciar sesión” las suma a Mis gustos; todavía no crea la playlist.</p></div>
-<div class="step"><b>2. Elige duración</b><p class="m">Ajusta cuánto quieres que dure tu sesión.</p></div>
-<div class="step"><b>3. Crea</b><p class="m">“Crear playlist” mezcla y reordena canciones según tus gustos hasta llenar esa duración.</p></div>
+<div class="row"><button class="pri" id="importBulk">Añadir canciones</button><span class="m">Hasta 20 por vez.</span></div></details>
 </section>
 <section class="panel emptyState homeView" id="emptyState"><h2>Agrega una canción para empezar a armar tu sesión</h2><p class="m">Busca por nombre o pega un link. Cuando tengas tus gustos, crea tu playlist.</p></section>
+<section class="panel homeView" id="tastePanel"><h2>Mis gustos <span class="m" id="tasteCount"></span></h2><div id="tasteList"></div></section>
 <div class="row homeView"><label for="len">Duración</label><input type="range" id="len" min="10" max="120" step="5" value="30"><strong id="lenTxt">30 min</strong></div>
 <div class="row homeView"><button class="pri" id="make">Crear playlist</button><span class="m">Mezcla tus gustos y llena la duración elegida.</span></div>
 <section class="panel" id="accountPanel" hidden aria-labelledby="accountTitle">
 <h2 id="accountTitle">Mi cuenta</h2>
-<p class="m">Crea tu cuenta o inicia sesión solo con tu correo. Te enviamos un enlace mágico, sin contraseña, y tus gustos se sincronizan entre la web y la app.</p>
+<p class="m">Entra solo con tu correo, sin contraseña.</p>
 <div class="row"><input type="email" id="accountEmail" aria-label="Correo electrónico" placeholder="tu@correo.com" autocomplete="email"><button class="pri" id="sendMagicLink">Enviar enlace</button><button id="signOut" hidden>Cerrar sesión</button></div>
 <p class="m" id="accountStatus" role="status">Sin iniciar sesión puedes seguir usando Listening Top.</p>
 </section>
 <section class="panel" id="connectPanel" hidden aria-labelledby="connectTitle">
-<h2 id="connectTitle">Conexión rápida (opcional)</h2>
-<p class="m">Conecta solo estas cuatro si quieres un análisis más preciso. Es de solo lectura, autorizas en Spotify o Google y nunca escribes tu contraseña aquí.</p>
+<h2 id="connectTitle">Conectar servicios</h2>
+<p class="m">Conecta tu música para no buscar canción por canción. Solo lectura; nunca escribes tu contraseña aquí. Tu top y tus “Me gusta” son privados hasta que autorizas.</p>
 <div class="row"><button id="ca">Conectar Apple Music</button><button id="cs">Conectar Spotify</button><button id="csc">Conectar SoundCloud</button><button id="cy">Conectar YouTube Music</button></div>
 </section>
 <section id="player" hidden aria-label="Reproductor">
@@ -246,7 +240,7 @@ nav .sel{background:linear-gradient(145deg,rgba(255,255,255,.28),rgba(255,255,25
 <div class="controls"><button type="button" id="prevSong" aria-label="Anterior"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6h2v12H6zm3.5 6 8.5 6V6z"/></svg></button><button type="button" id="togglePlay" class="pri" aria-label="Reproducir o pausar"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></button><button type="button" id="nextSong" aria-label="Siguiente"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 6h2v12h-2zM6 18l8.5-6L6 6z"/></svg></button></div>
 </section>
 <p class="m homeView" id="msg" role="status">Agrega una canción para empezar a armar tu sesión.</p>
-<section class="panel homeView" id="offlinePanel"><h2>Sin conexión</h2><p class="m">Guarda archivos de audio de tu teléfono dentro de Listening Top para escucharlos sin internet. Las canciones de YouTube no se descargan aquí.</p><div class="row"><label class="pri" for="offlineFiles" style="padding:11px 16px;border-radius:999px;cursor:pointer">Guardar canciones</label><input type="file" id="offlineFiles" accept="audio/*" multiple hidden></div><div id="offlineList"></div><audio id="offlineAudio" controls style="width:100%;margin-top:12px" hidden></audio></section>
+<section class="panel" id="offlinePanel" hidden><h2>Sin conexión</h2><p class="m">Guarda archivos de audio de tu teléfono para escucharlos sin internet. El video se reproduce desde YouTube y no se descarga.</p><div class="row"><label class="pri" for="offlineFiles" style="padding:11px 16px;border-radius:999px;cursor:pointer">Guardar canciones</label><input type="file" id="offlineFiles" accept="audio/*" multiple hidden></div><div id="offlineList"></div><audio id="offlineAudio" controls style="width:100%;margin-top:12px" hidden></audio></section>
 <nav id="nav" class="homeView"></nav><div id="view" class="homeView"></div>
 </main>
 <div id="miniPlayer" hidden><img id="miniImg" alt=""><div class="miniText"><strong id="miniTitle"></strong><br><span class="m" id="miniArtist"></span></div><button type="button" id="miniToggle" aria-label="Reproducir o pausar"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></button><button type="button" id="miniNext" aria-label="Siguiente"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 6h2v12h-2zM6 18l8.5-6L6 6z"/></svg></button><button id="miniOpen" class="miniOpen">Ver reproductor</button></div>
@@ -280,17 +274,18 @@ document.addEventListener('DOMContentLoaded',()=>{
  $('menuOverlay').onclick=()=>setMenu(false);
  document.addEventListener('keydown',e=>{if(e.key==='Escape')setMenu(false)});
  const showView=target=>{
-  const view=(target==='activity'||target==='install')?'settings':target;
+  const view=target;
   document.querySelectorAll('.homeView').forEach(el=>el.hidden=view!=='home');
   $('settingsPanel').hidden=view!=='settings';
   $('accountPanel').hidden=view!=='account';
-  $('connectPanel').hidden=view!=='connect';
+  $('connectPanel').hidden=view!=='account';
+  $('offlinePanel').hidden=view!=='offline';
   if(view!=='home')$('player').hidden=true;
   else if(currentSong)$('player').hidden=false;
   window.scrollTo({top:0,behavior:'smooth'})};
  document.querySelectorAll('[data-menu]').forEach(btn=>btn.onclick=()=>{
   setMenu(false);showView(btn.dataset.menu);
-  if(btn.dataset.menu==='install'&&!$('installApp').hidden)$('installApp').click()});
+});
  $('themeLight').onclick=()=>applyTheme('light');
  $('themeDark').onclick=()=>applyTheme('dark');
  const aurora=localStorage.ltAurora!=='off';
@@ -964,6 +959,9 @@ function rows(list){const box=document.createElement('div');
   n.onclick=()=>{st.no.push(s.id);for(const k of ['likes','list','found'])st[k]=st[k].filter(x=>x.id!==s.id);render()};box.append(d)});return box}
 function render(){
  $('emptyState').hidden=Boolean(st.likes.length||st.list.length);
+ $('tasteCount').textContent=st.likes.length?'· '+st.likes.length+' canciones':'';
+ $('tasteList').innerHTML=st.likes.length?'':'<p class="m">Todavía no agregas canciones.</p>';
+ if(st.likes.length)$('tasteList').append(rows(st.likes));
  try{localStorage.lt=JSON.stringify(st)}catch{} queueCloudSave();
  $('nav').innerHTML='';['Playlist','Explorar','Mis gustos'].forEach(n=>{const b=document.createElement('button');b.textContent=n;b.className=n===tab?'sel':'';b.onclick=()=>{tab=n;render()};$('nav').append(b)});
  const v=$('view');v.innerHTML='';
@@ -979,7 +977,7 @@ function render(){
  else{const t=taste();v.innerHTML=t.slice(0,6).map(x=>{const p=Math.round(x.n/st.likes.length*100);return `<p>${esc(x.name)} <span class="m">${p}%</span></p><div class="meter"><i style="width:${p}%"></i></div>`}).join('');
   if(t.length){const mins=st.likes.reduce((n,s)=>n+s.sec,0)/st.likes.length/60;v.insertAdjacentHTML('beforeend',`<div class="row"><span class="chip">${t.length} artistas</span><span class="chip">canciones de ${mins.toFixed(1)} min en promedio</span></div>`)}
   v.append(rows(st.likes))}}
-$('add').onclick=add;$('q').onkeydown=e=>{if(e.key==='Enter')add()};$('importBulk').onclick=importBulk;$('make').onclick=()=>run(false);
+$('add').onclick=add;$('q').onkeydown=e=>{if(e.key==='Enter')add()};$('importBulk').onclick=importBulk;$('make').onclick=async()=>{if($('bulk').value.trim())await importBulk();run(false)};
 $('len').oninput=()=>$('lenTxt').textContent=$('len').value+' min';
 async function load(src,items){say('Analizando tu cuenta…');let n=0;for(const [t,a] of items.slice(0,20)){const s=await find(a+' '+t);if(s){like(s);n++}}render();say(n?n+' canciones de tu cuenta se sumaron a tus gustos.':'Conecté tu cuenta, pero no encontré canciones para analizar.')}
 async function api(url,token){const r=await fetch(url,{headers:{Authorization:'Bearer '+token}});if(!r.ok)throw Error('Error '+r.status);return r.json()}
@@ -1056,7 +1054,7 @@ async function loadCloudState(){
   render()}
  queueCloudSave()}
 async function refreshAccount(){
- if(!supabaseClient){accountSay('Cuentas con correo: falta conectar el proyecto de Supabase.');return}
+ if(!supabaseClient){accountSay('Las cuentas con correo estarán disponibles pronto.');return}
  const {data}=await supabaseClient.auth.getSession();
  currentUser=data.session?.user||null;
  $('signOut').hidden=!currentUser;
