@@ -11,7 +11,7 @@
 html[data-theme=light]{--bg:#ffffff;--surface:#ecfeff;--surface2:#f0fdff;--accent:#06b6d4;--accent2:#0891b2;--dynamic:#06b6d4;--text:#102027;--muted:#52646d;--line:#0e74902b;--panel:linear-gradient(145deg,#ffffff,#ecfeff);--glass:#ffffffb8;--hover:#cffafe;--dropdown:#fffffff5;--lyrics:#f8feff;--shadow:#0e74901f}
 *{box-sizing:border-box}[hidden]{display:none!important}
 body{margin:0;background:radial-gradient(900px 520px at 85% -10%,color-mix(in srgb,var(--accent) 16%,transparent),transparent 60%),radial-gradient(760px 460px at -10% 18%,color-mix(in srgb,var(--accent2) 12%,transparent),transparent 58%),var(--bg);color:var(--text);font-family:system-ui,-apple-system,Segoe UI,sans-serif;padding-bottom:96px}
-body::before{content:"";position:fixed;inset:-25%;pointer-events:none;z-index:-1;opacity:0;filter:blur(34px) saturate(1.55);background:radial-gradient(42% 34% at 18% 24%,color-mix(in srgb,var(--cover2,var(--dynamic)) 78%,transparent),transparent 72%),radial-gradient(46% 38% at 82% 20%,color-mix(in srgb,var(--cover3,var(--dynamic2)) 70%,transparent),transparent 74%),radial-gradient(52% 42% at 55% 88%,color-mix(in srgb,var(--cover2,var(--dynamic)) 62%,transparent),transparent 76%);transition:opacity .6s ease}
+body::before{content:"";position:fixed;inset:-25%;pointer-events:none;z-index:-1;opacity:0;filter:blur(34px) saturate(1.55);background:radial-gradient(42% 34% at 18% 24%,color-mix(in srgb,var(--cover1,var(--dynamic)) 82%,transparent),transparent 72%),radial-gradient(46% 38% at 82% 20%,color-mix(in srgb,var(--cover2,var(--dynamic2)) 72%,transparent),transparent 74%),radial-gradient(52% 42% at 55% 88%,color-mix(in srgb,var(--cover1,var(--dynamic)) 68%,transparent),transparent 76%);transition:opacity .6s ease}
 html.aurora-viva body{background:linear-gradient(145deg,var(--cover1,#0f1115) 0%,var(--cover1,#0f1115) 58%,var(--cover2,#8b5cf6) 130%);transition:background .8s ease}
 html.aurora-viva body::before{opacity:1;animation:auroraWaves 14s ease-in-out infinite alternate;will-change:transform}
 @keyframes auroraWaves{0%{transform:translate3d(-6%,-4%,0) scale(1)}50%{transform:translate3d(6%,5%,0) scale(1.12)}100%{transform:translate3d(-3%,8%,0) scale(1.06)}}
@@ -1000,9 +1000,9 @@ function setDynamicColor(src){
   root.setProperty('--cover1',rgb(picked[0]));
   root.setProperty('--cover2',rgb(picked[1]));
   root.setProperty('--cover3',rgb(picked[2]));
-  root.setProperty('--dynamic',rgb(picked[1]));
-  root.setProperty('--dynamic2',rgb(picked[2]))};
- try{const cached=JSON.parse(localStorage.getItem('ltCoverPalette:'+src)||'null');if(cached?.length===3)apply(cached)}catch{}
+  root.setProperty('--dynamic',rgb(picked[0]));
+  root.setProperty('--dynamic2',rgb(picked[1]))};
+ try{const cached=JSON.parse(localStorage.getItem('ltCoverPaletteV2:'+src)||'null');if(cached?.length===3)apply(cached)}catch{}
  const attempts=[src,'https://images.weserv.nl/?url='+encodeURIComponent(src.replace(/^https?:\/\//,''))+'&w=96&h=96&fit=cover'];
  const load=index=>{
   if(index>=attempts.length)return;
@@ -1011,23 +1011,23 @@ function setDynamicColor(src){
    try{
     const size=64,canvas=document.createElement('canvas');canvas.width=canvas.height=size;
     const ctx=canvas.getContext('2d',{willReadFrequently:true});
-    const crop=Math.min(img.naturalWidth,img.naturalHeight)*0.92;
+    const crop=Math.min(img.naturalWidth,img.naturalHeight);
     ctx.drawImage(img,(img.naturalWidth-crop)/2,(img.naturalHeight-crop)/2,crop,crop,0,0,size,size);
     const data=ctx.getImageData(0,0,size,size).data,buckets=new Map();
     for(let i=0;i<data.length;i+=4){
      if(data[i+3]<200)continue;
      const r=data[i],g=data[i+1],b=data[i+2];
-     const key=[r,g,b].map(v=>Math.min(255,Math.round(v/24)*24)).join(',');
+     const key=[r,g,b].map(v=>Math.min(255,Math.round(v/32)*32)).join(',');
      const item=buckets.get(key)||{r:0,g:0,b:0,n:0};
      item.r+=r;item.g+=g;item.b+=b;item.n++;buckets.set(key,item)}
     const colors=[...buckets.values()].map(x=>({r:Math.round(x.r/x.n),g:Math.round(x.g/x.n),b:Math.round(x.b/x.n),n:x.n})).sort((a,b)=>b.n-a.n);
     const picked=[];
     for(const c of colors){
-     if(picked.every(x=>Math.hypot(c.r-x.r,c.g-x.g,c.b-x.b)>58))picked.push(c);
+     if(picked.every(x=>Math.hypot(c.r-x.r,c.g-x.g,c.b-x.b)>44))picked.push(c);
      if(picked.length===3)break}
     while(picked.length<3)picked.push(picked[picked.length-1]||{r:139,g:92,b:246});
     apply(picked);
-    try{localStorage.setItem('ltCoverPalette:'+src,JSON.stringify(picked))}catch{}
+    try{localStorage.setItem('ltCoverPaletteV2:'+src,JSON.stringify(picked))}catch{}
    }catch{load(index+1)}};
   img.onerror=()=>load(index+1);
   img.src=attempts[index]};
