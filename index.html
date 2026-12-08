@@ -1079,7 +1079,10 @@ async function play(s,list){userPaused=false;playbackBlocked=true;currentVideoId
  $('playerStatus').innerHTML='Video exacto: '+esc(cand.title||s.t)+' · <a href="https://www.youtube.com/watch?v='+esc(cand.videoId)+'" target="_blank" rel="noopener">Abrir en YouTube</a>';
   try{ytPlayer.mute?.()}catch{}
   ytPlayer.loadVideoById(cand.videoId);
-  [0,350,1000,2200,4500].forEach(ms=>setTimeout(startVideo,ms))};
+  [0,350,1000,2200,4500].forEach(ms=>setTimeout(startVideo,ms));
+  setTimeout(()=>{if(token!==playToken||userPaused||playbackBlocked)return;
+   try{const state=ytPlayer?.getPlayerState?.(),time=ytPlayer?.getCurrentTime?.()||0;
+    if((state===-1||state===5)&&time<1)window.__ltHandleVideoError?.()}catch{}},8000)};
  window.__ltHandleVideoError=()=>{
   if(token!==playToken)return;
   const now=Date.now();if(now-lastVideoErrorAt<900)return;lastVideoErrorAt=now;
