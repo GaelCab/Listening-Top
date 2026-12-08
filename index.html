@@ -250,7 +250,7 @@ document.addEventListener('DOMContentLoaded',()=>{
   $(target==='account'?'accountPanel':'connectPanel').scrollIntoView({behavior:'smooth',block:'start'})});
  $('themeLight').onclick=()=>applyTheme('light');
  $('themeDark').onclick=()=>applyTheme('dark')});
-let queue=[],qIndex=-1,currentSong,playerTab='video',ytPlayer,lyricsLines=[],lyricsFor,lyricsSynced=false;
+let queue=[],qIndex=-1,currentSong,playerTab='video',ytPlayer,lyricsLines=[],lyricsFor,lyricsSynced=false,playToken=0;
 try{Object.assign(st,JSON.parse(localStorage.lt||'{}'))}catch{}
 // Deezer: catálogo público con artistas relacionados (JSONP, sin clave)
 function dz(path,params={}){return new Promise(done=>{
@@ -718,6 +718,8 @@ function setDynamicColor(src){
   }catch{}};
  img.src=src}
 async function play(s,list){trackActivity('play',s.t+' · '+s.a);
+ const token=++playToken;
+ try{ytPlayer?.pauseVideo?.();ytPlayer?.stopVideo?.()}catch{}
  current=s.id;queue=list;qIndex=list.indexOf(s);currentSong=s;
  lyricsLines=[];lyricsFor=undefined;lyricsSynced=false;
  $('player').hidden=false;$('playerTitle').textContent=s.t;$('playerArtist').textContent=s.a;
@@ -726,16 +728,21 @@ async function play(s,list){trackActivity('play',s.t+' · '+s.a);
  $('lyricsPanel').innerHTML='<div class="lyrics"><p>Buscando la letra…</p></div>';
  setPlayIcon(false);setPlayerTab(playerTab);setMediaSession(s);render();
  $('player').scrollIntoView({behavior:'smooth',block:'start'});
- const videoId=await findVideo(s);if(currentSong!==s)return;
+ const videoId=await Promise.race([findVideo(s),new Promise(resolve=>setTimeout(()=>resolve(''),14000))]);
+ if(token!==playToken)return;
  if(!videoId){
   $('playerStatus').innerHTML='No encontré el video exacto de esta canción, así que no reproduje uno diferente. <a href="https://www.youtube.com/results?search_query='+encodeURIComponent(s.a+' '+s.t)+'" target="_blank" rel="noopener">Buscar en YouTube</a>';
   loadLyrics(s,'');return}
  $('playerStatus').innerHTML='Video exacto: '+esc(s.ytTitle||s.t)+' · <a href="https://www.youtube.com/watch?v='+esc(videoId)+'" target="_blank" rel="noopener">Abrir en YouTube</a>';
  loadLyrics(s,videoId);
- await loadYouTubeApi();if(currentSong!==s)return;
- if(ytPlayer?.loadVideoById)ytPlayer.loadVideoById(videoId);
- else ytPlayer=new YT.Player('ytBox',{videoId,playerVars:{autoplay:1,rel:0,playsinline:1},events:{
+ await loadYouTubeApi();if(token!==playToken)return;
+ if(ytPlayer?.loadVideoById){
+  ytPlayer.loadVideoById(videoId);
+  setTimeout(()=>{if(token===playToken)try{ytPlayer.playVideo()}catch{}},350);
+  setTimeout(()=>{if(token===playToken&&ytPlayer.getPlayerState?.()!==1)try{ytPlayer.playVideo()}catch{}},1400);
+ }else ytPlayer=new YT.Player('ytBox',{videoId,playerVars:{autoplay:1,rel:0,playsinline:1},events:{
   onReady:e=>e.target.playVideo(),
+  onError:()=>{if(token===playToken)$('playerStatus').textContent='YouTube no pudo reproducir este video aquí. Prueba Siguiente o ábrelo en YouTube.'},
   onStateChange:e=>{
    setPlayIcon(e.data===1);
    if('mediaSession' in navigator)navigator.mediaSession.playbackState=e.data===1?'playing':'paused';
