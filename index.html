@@ -791,6 +791,42 @@ async function artistSearch(text){
   const songs=top.map(song).map(x=>({...x,source:'Deezer',sources:['Deezer']})).sort((a,b)=>(b.pop||0)-(a.pop||0)).slice(0,8);
   return songs.length?{artist:best.a,songs}:null;
  }catch{return null}}
+function acceptableSearchResult(s,text){
+ const q=normSearch(text);if(!q)return false;
+ const parts=text.split(/\s+-\s+/).map(normSearch).filter(Boolean);
+ let interpretations;
+ if(parts.length>1){
+  interpretations=[{artist:parts[0],title:parts.slice(1).join(' ')},{artist:parts[parts.length-1],title:parts.slice(0,-1).join(' ')}];
+ }else{
+  const words=q.split(' ').filter(Boolean);
+  interpretations=[{artist:'',title:q}];
+  for(let i=1;i<words.length;i++){
+   interpretations.push({artist:words.slice(0,i).join(' '),title:words.slice(i).join(' ')});
+   interpretations.push({title:words.slice(0,i).join(' '),artist:words.slice(i).join(' ')});
+  }
+ }
+ const stripSuffix=x=>String(x||'').replace(/\s*[\(\[][^\)\]]*[\)\]]/g,'').replace(/\s+-\s+(remaster.*|live.*|en vivo.*|official.*|audio.*|feat.*|ft.*)$/i,'').trim();
+ const candTitles=[s.t,stripSuffix(s.full||s.t),stripSuffix(s.t)].filter(Boolean);
+ const artistTokens=String(s.artists||s.a||'').split(',').map(x=>x.trim()).filter(Boolean);
+ const candArtistsCompact=artistTokens.map(compactSearch);
+ const candArtistsAll=compactSearch(s.artists||s.a||'');
+ const artistMatches=want=>{
+  if(!want)return true;
+  const w=compactSearch(want);if(!w)return true;
+  return candArtistsCompact.some(a=>a===w||a.includes(w)||w.includes(a)||editRatio(a,w)>=0.72)||candArtistsAll.includes(w)};
+ for(const want of interpretations){
+  if(want.artist&&!artistMatches(want.artist))continue;
+  const wantCompact=compactSearch(want.title);if(!wantCompact)continue;
+  const wantWords=normSearch(want.title).split(' ').filter(x=>x.length>1);
+  for(const ct of candTitles){
+   const c=compactSearch(ct);
+   if(c===wantCompact)return true;
+   if(editRatio(c,wantCompact)>=0.78)return true;
+   const words=normSearch(ct).split(' ');
+   if(wantWords.length&&wantWords.every(x=>words.includes(x)))return true;
+  }
+ }
+ return false}
 async function searchSongs(text,limit=8){
  const clean=text.trim(),cacheKey=normSearch(clean)+'|'+limit;
  if(searchCache.has(cacheKey))return searchCache.get(cacheKey);
@@ -838,6 +874,9 @@ async function searchSongs(text,limit=8){
   return {...s,searchScore:scoreSearch(s,clean)+((s.sources?.length||1)-1)*45}}));
  const enrichedIds=new Set(enriched.map(s=>s.id));
  ranked=[...enriched,...ranked.filter(s=>!enrichedIds.has(s.id))].sort((a,b)=>b.searchScore-a.searchScore);
+ // Nunca ofrecer otra canción como si fuera la pedida: si ningún candidato
+ // coincide en título (con tolerancia a errores) y artista, no hay resultado.
+ ranked=ranked.filter(s=>acceptableSearchResult(s,clean));
  const best=ranked[0]?.searchScore||0;
  const result=ranked.filter(s=>s.searchScore>=best-170).slice(0,limit);
  if(result.length)searchCache.set(cacheKey,result);
@@ -1302,7 +1341,7 @@ async function findVideoCandidates(s){
   if(/lyric video|video con letra|\bletra\b/.test(normText(rawTitle)))score-=260;
   if(/\baudio\b/.test(normText(rawTitle)))score-=80;
   if(/cover|karaoke|tribute|reaction|reaccion|sped up|slowed|remix|nightcore/.test(normText(rawTitle)))score-=250;
-  const wrongRecording=/\b(instrumental|karaoke|backing track|remix|sped up|slowed|nightcore)\b/.test(normText(rawTitle))&&!/\b(instrumental|karaoke|backing track|remix|sped up|slowed|nightcore)\b/.test(normText(title));
+  const wrongRecording=/\b(instrumental|karaoke|backing track|remix|sped up|slowed|nightcore|live|en vivo|unplugged|acoustic|acustico)\b/.test(normText(rawTitle))&&!/\b(instrumental|karaoke|backing track|remix|sped up|slowed|nightcore|live|en vivo|unplugged|acoustic|acustico)\b/.test(normText(title));
   if(wrongRecording)score-=5000;
   const wantLive=/\b(live|en vivo|concierto|unplugged)\b/.test(normText(title));
   if(/live|en vivo|concert|concierto|unplugged|session|sesion/.test(normText(rawTitle)))score-=wantLive?180:450;
