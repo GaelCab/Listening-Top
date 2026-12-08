@@ -733,8 +733,7 @@ function setDynamicColor(src){
 async function play(s,list){trackActivity('play',s.t+' · '+s.a);
  const token=++playToken;
  try{ytPlayer?.mute?.();ytPlayer?.pauseVideo?.();ytPlayer?.stopVideo?.()}catch{}
- const muteTimer=setInterval(()=>{if(token!==playToken){clearInterval(muteTimer);return}try{ytPlayer?.mute?.();ytPlayer?.pauseVideo?.()}catch{}},250);
- setTimeout(()=>clearInterval(muteTimer),15000);
+
  current=s.id;queue=list;qIndex=list.indexOf(s);currentSong=s;
  lyricsLines=[];lyricsFor=undefined;lyricsSynced=false;
  $('player').hidden=false;$('playerTitle').textContent=s.t;$('playerArtist').textContent=s.a;
@@ -752,7 +751,7 @@ async function play(s,list){trackActivity('play',s.t+' · '+s.a);
  loadLyrics(s,videoId);
  await loadYouTubeApi();if(token!==playToken)return;
  if(ytPlayer?.loadVideoById){
-  clearInterval(muteTimer);try{ytPlayer.unMute?.()}catch{} ytPlayer.loadVideoById(videoId);
+  try{ytPlayer.unMute?.()}catch{} ytPlayer.loadVideoById(videoId);
   setTimeout(()=>{if(token===playToken)try{ytPlayer.playVideo()}catch{}},350);
   setTimeout(()=>{if(token===playToken&&ytPlayer.getPlayerState?.()!==1)try{ytPlayer.playVideo()}catch{}},1400);
  }else ytPlayer=new YT.Player('ytBox',{videoId,playerVars:{autoplay:1,rel:0,playsinline:1},events:{
