@@ -11,9 +11,9 @@
 html[data-theme=light]{--bg:#ffffff;--surface:#ecfeff;--surface2:#f0fdff;--accent:#06b6d4;--accent2:#0891b2;--dynamic:#06b6d4;--text:#102027;--muted:#52646d;--line:#0e74902b;--panel:linear-gradient(145deg,#ffffff,#ecfeff);--glass:#ffffffb8;--hover:#cffafe;--dropdown:#fffffff5;--lyrics:#f8feff;--shadow:#0e74901f}
 *{box-sizing:border-box}
 body{margin:0;background:radial-gradient(900px 520px at 85% -10%,color-mix(in srgb,var(--accent) 16%,transparent),transparent 60%),radial-gradient(760px 460px at -10% 18%,color-mix(in srgb,var(--accent2) 12%,transparent),transparent 58%),var(--bg);color:var(--text);font-family:Inter,system-ui,-apple-system,Segoe UI,sans-serif;padding-bottom:96px}
-body::before{content:"";position:fixed;inset:-25%;pointer-events:none;z-index:-1;opacity:0;filter:blur(70px) saturate(1.25);background:radial-gradient(38% 30% at 22% 28%,color-mix(in srgb,var(--dynamic) 72%,transparent),transparent 70%),radial-gradient(42% 34% at 78% 22%,color-mix(in srgb,var(--dynamic2) 62%,transparent),transparent 72%),radial-gradient(46% 38% at 55% 82%,color-mix(in srgb,var(--dynamic) 55%,transparent),transparent 74%);transition:opacity .6s ease}
-html.aurora-viva body::before{opacity:.62;animation:auroraWaves 16s ease-in-out infinite alternate}
-@keyframes auroraWaves{0%{transform:translate3d(-4%,-2%,0) rotate(-3deg) scale(1)}50%{transform:translate3d(4%,3%,0) rotate(3deg) scale(1.08)}100%{transform:translate3d(-2%,5%,0) rotate(-1deg) scale(1.04)}}
+body::before{content:"";position:fixed;inset:-25%;pointer-events:none;z-index:-1;opacity:0;filter:blur(46px) saturate(1.7);background:radial-gradient(38% 30% at 22% 28%,color-mix(in srgb,var(--dynamic) 72%,transparent),transparent 70%),radial-gradient(42% 34% at 78% 22%,color-mix(in srgb,var(--dynamic2) 62%,transparent),transparent 72%),radial-gradient(46% 38% at 55% 82%,color-mix(in srgb,var(--dynamic) 55%,transparent),transparent 74%);transition:opacity .6s ease}
+html.aurora-viva body::before{opacity:.92;animation:auroraWaves 7s ease-in-out infinite alternate}
+@keyframes auroraWaves{0%{transform:translate3d(-9%,-6%,0) rotate(-7deg) scale(1);filter:blur(46px) saturate(1.7) hue-rotate(0deg)}50%{transform:translate3d(9%,7%,0) rotate(7deg) scale(1.18);filter:blur(38px) saturate(2) hue-rotate(28deg)}100%{transform:translate3d(-5%,10%,0) rotate(-3deg) scale(1.1);filter:blur(52px) saturate(1.8) hue-rotate(-22deg)}}
 body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:30;box-shadow:inset 0 0 72px 10px color-mix(in srgb,var(--dynamic) 24%,transparent)}
 main{max-width:1120px;margin:auto;padding:28px 18px 40px}
 .topbar{display:flex;align-items:flex-start;gap:14px}
@@ -173,7 +173,7 @@ nav .sel{border-color:var(--accent);background:none;color:#fff}
 <button type="button" id="installApp" hidden>Instalar Listening Top como app</button>
 <p class="m" id="installHint">En Android también puedes usar el menú del navegador y tocar “Instalar app” o “Añadir a pantalla principal”.</p>
 </section>
-<section class="panel" aria-labelledby="noLoginTitle">
+<section class="panel homeView" aria-labelledby="noLoginTitle">
 <h2 id="noLoginTitle">Sin iniciar sesión</h2>
 <p class="m">Busca canciones por nombre o pega un link. Analizamos tus gustos sin entrar a tu cuenta; con solo tu usuario no podemos ver tu top ni tus “Me gusta”, porque son datos privados.</p>
 <div class="searchBox"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M15.5 14h-.79l-.28-.27a6.5 6.5 0 1 0-.7.7l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0A4.5 4.5 0 1 1 14 9.5 4.5 4.5 0 0 1 9.5 14z"/></svg><div class="searchWrap"><input type="text" id="searchQ" aria-label="Buscar canción" placeholder="Buscar canciones" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="suggestions"><div id="suggestions" role="listbox" hidden></div></div></div>
@@ -182,21 +182,21 @@ nav .sel{border-color:var(--accent);background:none;color:#fff}
 <textarea id="bulk" aria-label="Varias canciones o enlaces" placeholder="Una por línea:&#10;Zoé - Vía Láctea&#10;https://open.spotify.com/track/...&#10;https://music.youtube.com/watch?v=..."></textarea>
 <div class="row"><button class="pri" id="importBulk">Analizar sin iniciar sesión</button><span class="m">Hasta 20 por vez. Se suman a Mis gustos; luego pulsa Crear playlist.</span></div></details>
 </section>
-<section class="steps" aria-label="Cómo funciona">
+<section class="steps homeView" aria-label="Cómo funciona">
 <div class="step"><b>1. Analiza</b><p class="m">Busca o pega canciones. “Analizar sin iniciar sesión” las suma a Mis gustos; todavía no crea la playlist.</p></div>
 <div class="step"><b>2. Elige duración</b><p class="m">Ajusta cuánto quieres que dure tu sesión.</p></div>
 <div class="step"><b>3. Crea</b><p class="m">“Crear playlist” mezcla y reordena canciones según tus gustos hasta llenar esa duración.</p></div>
 </section>
-<section class="panel emptyState" id="emptyState"><h2>Agrega una canción para empezar a armar tu sesión</h2><p class="m">Busca por nombre o pega un link. Cuando tengas tus gustos, crea tu playlist.</p></section>
-<div class="row"><label for="len">Duración</label><input type="range" id="len" min="10" max="120" step="5" value="30"><strong id="lenTxt">30 min</strong></div>
-<div class="row"><button class="pri" id="make">Crear playlist</button><span class="m">Mezcla tus gustos y llena la duración elegida.</span></div>
-<section class="panel" id="accountPanel" aria-labelledby="accountTitle">
+<section class="panel emptyState homeView" id="emptyState"><h2>Agrega una canción para empezar a armar tu sesión</h2><p class="m">Busca por nombre o pega un link. Cuando tengas tus gustos, crea tu playlist.</p></section>
+<div class="row homeView"><label for="len">Duración</label><input type="range" id="len" min="10" max="120" step="5" value="30"><strong id="lenTxt">30 min</strong></div>
+<div class="row homeView"><button class="pri" id="make">Crear playlist</button><span class="m">Mezcla tus gustos y llena la duración elegida.</span></div>
+<section class="panel" id="accountPanel" hidden aria-labelledby="accountTitle">
 <h2 id="accountTitle">Mi cuenta</h2>
 <p class="m">Crea tu cuenta o inicia sesión solo con tu correo. Te enviamos un enlace mágico, sin contraseña, y tus gustos se sincronizan entre la web y la app.</p>
 <div class="row"><input type="email" id="accountEmail" aria-label="Correo electrónico" placeholder="tu@correo.com" autocomplete="email"><button class="pri" id="sendMagicLink">Enviar enlace</button><button id="signOut" hidden>Cerrar sesión</button></div>
 <p class="m" id="accountStatus" role="status">Sin iniciar sesión puedes seguir usando Listening Top.</p>
 </section>
-<section class="panel" id="connectPanel" aria-labelledby="connectTitle">
+<section class="panel" id="connectPanel" hidden aria-labelledby="connectTitle">
 <h2 id="connectTitle">Conexión rápida (opcional)</h2>
 <p class="m">Conecta solo estas cuatro si quieres un análisis más preciso. Es de solo lectura, autorizas en Spotify o Google y nunca escribes tu contraseña aquí.</p>
 <div class="row"><button id="ca">Conectar Apple Music</button><button id="cs">Conectar Spotify</button><button id="csc">Conectar SoundCloud</button><button id="cy">Conectar YouTube Music</button></div>
@@ -210,8 +210,8 @@ nav .sel{border-color:var(--accent);background:none;color:#fff}
 <div class="progress"><span id="timeNow">0:00</span><input type="range" id="seek" min="0" max="100" value="0" aria-label="Progreso"><span id="timeEnd">0:00</span></div>
 <div class="controls"><button type="button" id="prevSong" aria-label="Anterior"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6h2v12H6zm3.5 6 8.5 6V6z"/></svg></button><button type="button" id="togglePlay" class="pri" aria-label="Reproducir o pausar"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></button><button type="button" id="nextSong" aria-label="Siguiente"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 6h2v12h-2zM6 18l8.5-6L6 6z"/></svg></button></div>
 </section>
-<p class="m" id="msg" role="status">Agrega una canción para empezar a armar tu sesión.</p>
-<nav id="nav"></nav><div id="view"></div>
+<p class="m homeView" id="msg" role="status">Agrega una canción para empezar a armar tu sesión.</p>
+<nav id="nav" class="homeView"></nav><div id="view" class="homeView"></div>
 </main>
 <div id="miniPlayer" hidden><img id="miniImg" alt=""><div class="miniText"><strong id="miniTitle"></strong><br><span class="m" id="miniArtist"></span></div><button type="button" id="miniToggle" aria-label="Reproducir o pausar"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></button><button type="button" id="miniNext" aria-label="Siguiente"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 6h2v12h-2zM6 18l8.5-6L6 6z"/></svg></button><button id="miniOpen" class="miniOpen">Ver reproductor</button></div>
 <script src="https://accounts.google.com/gsi/client" async></script>
@@ -243,16 +243,18 @@ document.addEventListener('DOMContentLoaded',()=>{
  $('closeMenu').onclick=()=>setMenu(false);
  $('menuOverlay').onclick=()=>setMenu(false);
  document.addEventListener('keydown',e=>{if(e.key==='Escape')setMenu(false)});
+ const showView=target=>{
+  const view=(target==='activity'||target==='install')?'settings':target;
+  document.querySelectorAll('.homeView').forEach(el=>el.hidden=view!=='home');
+  $('settingsPanel').hidden=view!=='settings';
+  $('accountPanel').hidden=view!=='account';
+  $('connectPanel').hidden=view!=='connect';
+  if(view!=='home')$('player').hidden=true;
+  else if(currentSong)$('player').hidden=false;
+  window.scrollTo({top:0,behavior:'smooth'})};
  document.querySelectorAll('[data-menu]').forEach(btn=>btn.onclick=()=>{
-  setMenu(false);
-  const target=btn.dataset.menu;
-  if(target==='home'){window.scrollTo({top:0,behavior:'smooth'});return}
-  if(target==='settings'||target==='activity'||target==='install'){
-   $('settingsPanel').hidden=false;
-   $('settingsPanel').scrollIntoView({behavior:'smooth',block:'start'});
-   if(target==='install'&&!$('installApp').hidden)$('installApp').click();
-   return}
-  $(target==='account'?'accountPanel':'connectPanel').scrollIntoView({behavior:'smooth',block:'start'})});
+  setMenu(false);showView(btn.dataset.menu);
+  if(btn.dataset.menu==='install'&&!$('installApp').hidden)$('installApp').click()});
  $('themeLight').onclick=()=>applyTheme('light');
  $('themeDark').onclick=()=>applyTheme('dark');
  const aurora=localStorage.ltAurora!=='off';
@@ -732,7 +734,7 @@ function setDynamicColor(src){
  img.src=src}
 async function play(s,list){trackActivity('play',s.t+' · '+s.a);
  const token=++playToken;
- try{ytPlayer?.mute?.();ytPlayer?.pauseVideo?.();ytPlayer?.stopVideo?.()}catch{}
+ try{ytPlayer?.pauseVideo?.()}catch{}
 
  current=s.id;queue=list;qIndex=list.indexOf(s);currentSong=s;
  lyricsLines=[];lyricsFor=undefined;lyricsSynced=false;
@@ -751,7 +753,7 @@ async function play(s,list){trackActivity('play',s.t+' · '+s.a);
  loadLyrics(s,videoId);
  await loadYouTubeApi();if(token!==playToken)return;
  if(ytPlayer?.loadVideoById){
-  try{ytPlayer.unMute?.()}catch{} ytPlayer.loadVideoById(videoId);
+  try{ytPlayer.unMute?.()}catch{} ytPlayer.loadVideoById(videoId);try{ytPlayer.playVideo()}catch{}
   setTimeout(()=>{if(token===playToken)try{ytPlayer.playVideo()}catch{}},350);
   setTimeout(()=>{if(token===playToken&&ytPlayer.getPlayerState?.()!==1)try{ytPlayer.playVideo()}catch{}},1400);
  }else ytPlayer=new YT.Player('ytBox',{videoId,playerVars:{autoplay:1,rel:0,playsinline:1},events:{
