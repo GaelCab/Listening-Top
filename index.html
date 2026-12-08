@@ -384,7 +384,7 @@ html[data-theme=light] .lyrics p.on{color:#fff}
 .presetGrid button.sel{outline:2px solid var(--accent)}
 .presetGrid small{display:block;color:var(--muted);margin-top:4px;font-weight:500}
 .moduleGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px;margin:10px 0}
-.eqGrid{display:grid;gap:10px;margin:12px 0}.eqGrid label{display:grid;grid-template-columns:74px 1fr 44px;align-items:center;gap:10px}
+.eqGrid{display:grid;gap:10px;margin:12px 0}.eqGrid label{display:grid;grid-template-columns:112px 1fr 44px;align-items:center;gap:10px}
 .eqGrid output{text-align:right;color:var(--muted);font-variant-numeric:tabular-nums}
 .playerPresets{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px}
 .playerPresets button{padding:7px 11px;min-height:36px;font-size:.86rem}
@@ -409,7 +409,7 @@ html.module-hide-status #playerStatus{display:none}
 @media(max-width:700px){
  html[data-player-preset=portada] #playerImg{width:92px;height:92px}
  html.module-cover-large #playerImg{width:84px;height:84px}
- .eqGrid label{grid-template-columns:62px 1fr 40px}
+ .eqGrid label{grid-template-columns:96px 1fr 40px}
 }
 @media(max-height:520px) and (orientation:landscape){
  html[data-player-preset=portada] #playerImg{width:72px;height:72px}
@@ -462,11 +462,14 @@ html.module-hide-status #playerStatus{display:none}
 <button type="button" data-eq-preset="graves">Graves</button>
 <button type="button" data-eq-preset="voz">Voz</button>
 <button type="button" data-eq-preset="brillo">Brillo</button>
+<button type="button" data-eq-preset="rock">Rock</button>
 </div>
 <div class="eqGrid">
-<label>Graves <input type="range" id="eqBass" min="-12" max="12" step="1" value="0"><output id="eqBassVal">0 dB</output></label>
-<label>Medios <input type="range" id="eqMid" min="-12" max="12" step="1" value="0"><output id="eqMidVal">0 dB</output></label>
-<label>Agudos <input type="range" id="eqTreble" min="-12" max="12" step="1" value="0"><output id="eqTrebleVal">0 dB</output></label>
+<label>Graves <input type="range" data-eq-band="bass" min="-12" max="12" step="1" value="0"><output data-eq-out="bass">0 dB</output></label>
+<label>Medios graves <input type="range" data-eq-band="lowMid" min="-12" max="12" step="1" value="0"><output data-eq-out="lowMid">0 dB</output></label>
+<label>Medios <input type="range" data-eq-band="mid" min="-12" max="12" step="1" value="0"><output data-eq-out="mid">0 dB</output></label>
+<label>Medios agudos <input type="range" data-eq-band="highMid" min="-12" max="12" step="1" value="0"><output data-eq-out="highMid">0 dB</output></label>
+<label>Agudos <input type="range" data-eq-band="treble" min="-12" max="12" step="1" value="0"><output data-eq-out="treble">0 dB</output></label>
 </div>
 <button type="button" id="installApp" hidden>Instalar Listening Top como app</button>
 <p class="m" id="installHint">En Android también puedes usar el menú del navegador y tocar “Instalar app” o “Añadir a pantalla principal”.</p>
@@ -503,6 +506,23 @@ html.module-hide-status #playerStatus{display:none}
 <div id="lyricsPanel" hidden></div>
 <div class="progress"><span id="timeNow">0:00</span><input type="range" id="seek" min="0" max="100" value="0" aria-label="Progreso"><span id="timeEnd">0:00</span></div>
 <div class="playerPresets" aria-label="Tema rápido del reproductor"><button type="button" data-player-preset="cristal">Cristal</button><button type="button" data-player-preset="portada">Portada</button><button type="button" data-player-preset="letra">Letra</button><button type="button" data-player-preset="minimal">Minimal</button><button type="button" data-player-preset="neon">Neón</button></div>
+<details class="bulkBox" id="playerEq"><summary>Ecualizador</summary>
+<p class="m">Se aplica a tus archivos de Sin conexión. YouTube no permite ecualizar su reproductor incrustado.</p>
+<div class="row" role="group" aria-label="Presets de ecualizador">
+<button type="button" data-eq-preset="plano">Plano</button>
+<button type="button" data-eq-preset="graves">Graves</button>
+<button type="button" data-eq-preset="voz">Voz</button>
+<button type="button" data-eq-preset="brillo">Brillo</button>
+<button type="button" data-eq-preset="rock">Rock</button>
+</div>
+<div class="eqGrid">
+<label>Graves <input type="range" data-eq-band="bass" min="-12" max="12" step="1" value="0"><output data-eq-out="bass">0 dB</output></label>
+<label>Medios graves <input type="range" data-eq-band="lowMid" min="-12" max="12" step="1" value="0"><output data-eq-out="lowMid">0 dB</output></label>
+<label>Medios <input type="range" data-eq-band="mid" min="-12" max="12" step="1" value="0"><output data-eq-out="mid">0 dB</output></label>
+<label>Medios agudos <input type="range" data-eq-band="highMid" min="-12" max="12" step="1" value="0"><output data-eq-out="highMid">0 dB</output></label>
+<label>Agudos <input type="range" data-eq-band="treble" min="-12" max="12" step="1" value="0"><output data-eq-out="treble">0 dB</output></label>
+</div>
+</details>
 <div class="controls"><button type="button" id="prevSong" aria-label="Anterior"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6h2v12H6zm3.5 6 8.5 6V6z"/></svg></button><button type="button" id="togglePlay" class="pri" aria-label="Reproducir o pausar"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></button><button type="button" id="nextSong" aria-label="Siguiente"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 6h2v12h-2zM6 18l8.5-6L6 6z"/></svg></button></div>
 </section>
 <p class="m homeView" id="msg" role="status">Agrega una canción para empezar a armar tu sesión.</p>
@@ -592,19 +612,18 @@ function initPlayerStudio(){
    document.documentElement.classList.toggle('module-'+key,input.checked);
    localStorage.ltModules=JSON.stringify(modules)}})}
 let audioLab=null;
+const EQ_BANDS=['bass','lowMid','mid','highMid','treble'];
 function eqValues(){
- let eq={bass:0,mid:0,treble:0};
+ let eq={bass:0,lowMid:0,mid:0,highMid:0,treble:0};
  try{eq={...eq,...JSON.parse(localStorage.ltEq||'{}')}}catch{}
  return eq}
 function paintEq(){
  const eq=eqValues();
- [['eqBass',eq.bass],['eqMid',eq.mid],['eqTreble',eq.treble]].forEach(([id,value])=>{
-  const input=$(id);if(input)input.value=value;
-  const out=$(id+'Val');if(out)out.textContent=(value>0?'+':'')+value+' dB'});
- if(audioLab){
-  audioLab.bass.gain.value=eq.bass;
-  audioLab.mid.gain.value=eq.mid;
-  audioLab.treble.gain.value=eq.treble}}
+ document.querySelectorAll('[data-eq-band]').forEach(input=>input.value=eq[input.dataset.eqBand]||0);
+ document.querySelectorAll('[data-eq-out]').forEach(out=>{
+  const value=eq[out.dataset.eqOut]||0;
+  out.textContent=(value>0?'+':'')+value+' dB'});
+ if(audioLab)EQ_BANDS.forEach(band=>{if(audioLab[band])audioLab[band].gain.value=eq[band]||0})}
 function ensureAudioLab(){
  const audio=$('offlineAudio');if(!audio)return;
  try{
@@ -612,25 +631,33 @@ function ensureAudioLab(){
    const Ctx=window.AudioContext||window.webkitAudioContext;if(!Ctx)return;
    const ctx=new Ctx();
    const source=ctx.createMediaElementSource(audio);
-   const bass=ctx.createBiquadFilter();bass.type='lowshelf';bass.frequency.value=180;
-   const mid=ctx.createBiquadFilter();mid.type='peaking';mid.frequency.value=1000;mid.Q.value=.9;
-   const treble=ctx.createBiquadFilter();treble.type='highshelf';treble.frequency.value=5200;
+   const make=(type,frequency,q)=>{const f=ctx.createBiquadFilter();f.type=type;f.frequency.value=frequency;if(q)f.Q.value=q;return f};
+   const bass=make('lowshelf',120);
+   const lowMid=make('peaking',400,.9);
+   const mid=make('peaking',1000,.9);
+   const highMid=make('peaking',3000,.9);
+   const treble=make('highshelf',8000);
    const compressor=ctx.createDynamicsCompressor();
-   source.connect(bass);bass.connect(mid);mid.connect(treble);treble.connect(compressor);compressor.connect(ctx.destination);
-   audioLab={ctx,bass,mid,treble}}
+   source.connect(bass);bass.connect(lowMid);lowMid.connect(mid);mid.connect(highMid);highMid.connect(treble);treble.connect(compressor);compressor.connect(ctx.destination);
+   audioLab={ctx,bass,lowMid,mid,highMid,treble}}
   if(audioLab.ctx.state==='suspended')audioLab.ctx.resume();
   paintEq();
  }catch{}}
 function initAudioLab(){
  paintEq();
- const save=()=>{
-  localStorage.ltEq=JSON.stringify({bass:+$('eqBass').value,mid:+$('eqMid').value,treble:+$('eqTreble').value});
-  paintEq()};
- ['eqBass','eqMid','eqTreble'].forEach(id=>$(id).addEventListener('input',save));
- const presets={plano:[0,0,0],graves:[7,1,2],voz:[-2,6,3],brillo:[1,2,8]};
+ document.querySelectorAll('[data-eq-band]').forEach(input=>input.addEventListener('input',()=>{
+  const eq=eqValues();eq[input.dataset.eqBand]=+input.value;
+  localStorage.ltEq=JSON.stringify(eq);paintEq()}));
+ const presets={
+  plano:[0,0,0,0,0],
+  graves:[8,4,0,1,2],
+  voz:[-3,-1,5,4,2],
+  brillo:[1,0,1,4,8],
+  rock:[6,2,-2,3,6]};
  document.querySelectorAll('[data-eq-preset]').forEach(b=>b.onclick=()=>{
-  const [bass,mid,treble]=presets[b.dataset.eqPreset]||[0,0,0];
-  localStorage.ltEq=JSON.stringify({bass,mid,treble});paintEq()})}
+  const values=presets[b.dataset.eqPreset]||presets.plano;
+  const eq={};EQ_BANDS.forEach((band,i)=>eq[band]=values[i]);
+  localStorage.ltEq=JSON.stringify(eq);paintEq()})}
 let queue=[],qIndex=-1,currentSong,playerTab='video',ytPlayer,lyricsLines=[],lyricsFor,lyricsSynced=false,playToken=0,userPaused=false;
 let playbackBlocked=false,currentVideoId='',videoCandidates=[],candidateIndex=-1,lastVideoErrorAt=0,ytErrorHooked=false;
 try{Object.assign(st,JSON.parse(localStorage.lt||'{}'))}catch{}
