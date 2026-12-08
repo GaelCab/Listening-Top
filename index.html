@@ -226,6 +226,28 @@ nav{position:sticky;bottom:14px;z-index:35;justify-content:center;padding:6px;bo
 nav button{padding:10px 16px}
 *{scroll-behavior:smooth}
 @media(max-width:700px){main{padding:22px 14px 36px}.panel,#player{padding:18px;border-radius:28px}}
+
+/* Móvil vertical y horizontal sin choques */
+html,body{overflow-x:hidden}
+main{padding-bottom:calc(120px + env(safe-area-inset-bottom))}
+#miniPlayer{bottom:calc(12px + env(safe-area-inset-bottom))}
+body:has(#miniPlayer:not([hidden])) nav{bottom:calc(92px + env(safe-area-inset-bottom))}
+.song,.suggestion{min-width:0}.song strong,.suggestion strong{overflow-wrap:anywhere}
+@media(max-height:520px) and (orientation:landscape){
+ main{padding:14px 16px calc(104px + env(safe-area-inset-bottom))}
+ header{margin:6px 0 14px}h1{font-size:2rem}
+ .panel,#player{padding:16px;border-radius:26px}
+ #player{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(240px,.75fr);grid-template-areas:"head head" "video status" "video tabs" "video progress" "video controls";column-gap:16px;align-items:start}
+ #player .head{grid-area:head}#ytWrap{grid-area:video}#playerStatus{grid-area:status}
+ #ytWrap iframe{max-height:54vh}
+ #miniPlayer{left:10px;right:10px;padding:7px 10px}
+ #miniPlayer img{width:34px;height:34px}
+ body:has(#miniPlayer:not([hidden])) nav{bottom:calc(76px + env(safe-area-inset-bottom))}
+}
+@media(max-width:420px){
+ nav{width:100%}nav button{flex:1;padding:10px 6px;font-size:.92rem}
+ .controls{gap:8px}.controls button{min-width:48px}
+}
 </style></head><body><main>
 <div class="topbar"><button type="button" id="openMenu" aria-label="Abrir menú" aria-expanded="false" aria-controls="sideMenu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v2H4zm0 5h16v2H4zm0 5h16v2H4z"/></svg></button><div><h1>Tu música,<br><em>a tu medida.</em></h1><p class="m">Mezcla y reordena canciones según tus gustos hasta llenar el tiempo que elijas.</p></div></div>
 <div id="menuOverlay" hidden></div>
