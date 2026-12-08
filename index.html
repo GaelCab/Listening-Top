@@ -209,6 +209,7 @@ button{
  .panel,#player{backdrop-filter:blur(14px) saturate(155%);-webkit-backdrop-filter:blur(14px) saturate(155%)}
 }
 @media(prefers-reduced-motion:reduce){body::before{animation:none!important}}
+html.aurora-static body::before{animation:none!important}
 </style></head><body><main>
 <div class="topbar"><button type="button" id="openMenu" aria-label="Abrir menú" aria-expanded="false" aria-controls="sideMenu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v2H4zm0 5h16v2H4zm0 5h16v2H4z"/></svg></button><div><h1>Tu música,<br><em>a tu medida.</em></h1><p class="m">Mezcla y reordena canciones según tus gustos hasta llenar el tiempo que elijas.</p></div></div>
 <div id="menuOverlay" hidden></div>
@@ -230,6 +231,7 @@ button{
 <button type="button" id="themeDark"><strong>Modo oscuro</strong><br><span class="m">Fondo oscuro, morado y rosa</span></button>
 </div>
 <h3>Fondo personalizado</h3>
+<label class="row"><input type="checkbox" id="auroraMotionToggle"><span><strong>Fondo en movimiento</strong><br><span class="m">Apágalo para dejar Aurora viva estática.</span></span></label>
 <label class="row"><input type="checkbox" id="auroraToggle"><span><strong>Aurora viva</strong><br><span class="m">Fondo difuminado en movimiento, con colores de la portada que suena.</span></span></label>
 <h3>Actividad en este dispositivo</h3>
 <p class="m">Solo se guarda en este dispositivo.</p>
@@ -326,8 +328,14 @@ document.addEventListener('DOMContentLoaded',()=>{
  $('auroraToggle').checked=aurora;
  $('auroraToggle').onchange=e=>{
   document.documentElement.classList.toggle('aurora-viva',e.target.checked);
-  localStorage.ltAurora=e.target.checked?'on':'off'}});
-let queue=[],qIndex=-1,currentSong,playerTab='video',ytPlayer,lyricsLines=[],lyricsFor,lyricsSynced=false,playToken=0;
+  localStorage.ltAurora=e.target.checked?'on':'off'};
+ const auroraMotion=localStorage.ltAuroraMotion!=='static';
+ document.documentElement.classList.toggle('aurora-static',!auroraMotion);
+ $('auroraMotionToggle').checked=auroraMotion;
+ $('auroraMotionToggle').onchange=e=>{
+  document.documentElement.classList.toggle('aurora-static',!e.target.checked);
+  localStorage.ltAuroraMotion=e.target.checked?'moving':'static'}});
+let queue=[],qIndex=-1,currentSong,playerTab='video',ytPlayer,lyricsLines=[],lyricsFor,lyricsSynced=false,playToken=0,userPaused=false;
 try{Object.assign(st,JSON.parse(localStorage.lt||'{}'))}catch{}
 // Deezer: catálogo público con artistas relacionados (JSONP, sin clave)
 function dz(path,params={}){return new Promise(done=>{
@@ -843,7 +851,7 @@ function setDynamicColor(src){
   img.onerror=()=>load(index+1);
   img.src=attempts[index]};
  load(0)}
-async function play(s,list){trackActivity('play',s.t+' · '+s.a);
+async function play(s,list){userPaused=false;trackActivity('play',s.t+' · '+s.a);
  const token=++playToken;
  try{ytPlayer?.pauseVideo?.()}catch{}
 
@@ -971,9 +979,15 @@ $('prevSong').onclick=()=>nextSong(-1);
 $('nextSong').onclick=()=>nextSong(1);
 function togglePlayback(){
  try{
-  if(ytPlayer?.getPlayerState?.()===1)ytPlayer.pauseVideo();
-  else ytPlayer?.playVideo?.()
+  if(ytPlayer?.getPlayerState?.()===1){userPaused=true;ytPlayer.pauseVideo()}
+  else{userPaused=false;ytPlayer?.playVideo?.()}
  }catch{}}
+setInterval(()=>{
+ if(!currentSong||userPaused||document.hidden)return;
+ try{
+  const state=ytPlayer?.getPlayerState?.();
+  if(state===2||state===5)ytPlayer.playVideo();
+ }catch{}},4000);
 $('togglePlay').onclick=togglePlayback;
 $('miniToggle').onclick=togglePlayback;
 $('miniNext').onclick=()=>nextSong(1);
