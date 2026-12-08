@@ -160,10 +160,16 @@ nav .sel{border-color:var(--accent);background:none;color:#fff}
 <section class="panel emptyState" id="emptyState"><h2>Agrega una canción para empezar a armar tu sesión</h2><p class="m">Busca por nombre o pega un link. Cuando tengas tus gustos, crea tu playlist.</p></section>
 <div class="row"><label for="len">Duración</label><input type="range" id="len" min="10" max="120" step="5" value="30"><strong id="lenTxt">30 min</strong></div>
 <div class="row"><button class="pri" id="make">Crear playlist</button><span class="m">Mezcla tus gustos y llena la duración elegida.</span></div>
+<section class="panel" aria-labelledby="accountTitle">
+<h2 id="accountTitle">Mi cuenta</h2>
+<p class="m">Crea tu cuenta o inicia sesión solo con tu correo. Te enviamos un enlace mágico, sin contraseña, y tus gustos se sincronizan entre la web y la app.</p>
+<div class="row"><input type="email" id="accountEmail" aria-label="Correo electrónico" placeholder="tu@correo.com" autocomplete="email"><button class="pri" id="sendMagicLink">Enviar enlace</button><button id="signOut" hidden>Cerrar sesión</button></div>
+<p class="m" id="accountStatus" role="status">Sin iniciar sesión puedes seguir usando Listening Top.</p>
+</section>
 <section class="panel" aria-labelledby="connectTitle">
 <h2 id="connectTitle">Conexión rápida (opcional)</h2>
-<p class="m">Conecta solo si quieres un análisis más preciso. Es de solo lectura, autorizas en Spotify o Google y nunca escribes tu contraseña aquí.</p>
-<div class="row"><button id="cs">Conectar Spotify</button><button id="cy">Conectar YouTube</button></div>
+<p class="m">Conecta solo estas cuatro si quieres un análisis más preciso. Es de solo lectura, autorizas en Spotify o Google y nunca escribes tu contraseña aquí.</p>
+<div class="row"><button id="ca">Conectar Apple Music</button><button id="cs">Conectar Spotify</button><button id="csc">Conectar SoundCloud</button><button id="cy">Conectar YouTube Music</button></div>
 </section>
 <section id="player" hidden aria-label="Reproductor">
 <div class="head"><img id="playerImg" alt=""><div><h2 id="playerTitle">Agrega una canción para empezar</h2><div class="m" id="playerArtist"></div></div><button id="closePlayer" aria-label="Cerrar reproductor">✕</button></div>
@@ -179,18 +185,21 @@ nav .sel{border-color:var(--accent);background:none;color:#fff}
 </main>
 <div id="miniPlayer" hidden><img id="miniImg" alt=""><div class="miniText"><strong id="miniTitle"></strong><br><span class="m" id="miniArtist"></span></div><button type="button" id="miniToggle" aria-label="Reproducir o pausar"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></button><button type="button" id="miniNext" aria-label="Siguiente"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 6h2v12h-2zM6 18l8.5-6L6 6z"/></svg></button><button id="miniOpen" class="miniOpen">Ver reproductor</button></div>
 <script src="https://accounts.google.com/gsi/client" async></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 // Conexión rápida opcional: pega aquí los Client ID públicos de Listening Top.
 // Nunca pegues un client secret. En Spotify registra como Redirect URI la URL
 // exacta de esta página; en Google registra su origen como JavaScript origin.
 const SPOTIFY_ID='';
 const GOOGLE_ID='';
+const SUPABASE_URL='';
+const SUPABASE_ANON_KEY='';
 const $=id=>document.getElementById(id),say=t=>$('msg').textContent=t,REDIRECT=location.origin+location.pathname;
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 let st={likes:[],list:[],found:[],no:[]},tab='Playlist',current,busy=false;
 function applyTheme(theme){
  document.documentElement.dataset.theme=theme;
- localStorage.ltTheme=theme;
+ localStorage.ltTheme=theme;if(typeof queueCloudSave==='function')queueCloudSave();
  $('themeLight')?.classList.toggle('sel',theme==='light');
  $('themeDark')?.classList.toggle('sel',theme==='dark')}
 document.addEventListener('DOMContentLoaded',()=>{
@@ -818,7 +827,7 @@ function rows(list){const box=document.createElement('div');
   n.onclick=()=>{st.no.push(s.id);for(const k of ['likes','list','found'])st[k]=st[k].filter(x=>x.id!==s.id);render()};box.append(d)});return box}
 function render(){
  $('emptyState').hidden=Boolean(st.likes.length||st.list.length);
- try{localStorage.lt=JSON.stringify(st)}catch{}
+ try{localStorage.lt=JSON.stringify(st)}catch{} queueCloudSave();
  $('nav').innerHTML='';['Playlist','Explorar','Mis gustos'].forEach(n=>{const b=document.createElement('button');b.textContent=n;b.className=n===tab?'sel':'';b.onclick=()=>{tab=n;render()};$('nav').append(b)});
  const v=$('view');v.innerHTML='';
  if(tab==='Playlist'){
@@ -866,6 +875,50 @@ $('cy').onclick=()=>{
   }catch(e){say('No se pudo conectar YouTube. '+e.message)}
  }}).requestAccessToken()};
 render();finishSpotify();
+
+let supabaseClient=null,currentUser=null,cloudSaveTimer;
+function accountSay(t){$('accountStatus').textContent=t}
+async function queueCloudSave(){
+ if(!supabaseClient||!currentUser)return;
+ clearTimeout(cloudSaveTimer);
+ cloudSaveTimer=setTimeout(async()=>{
+  await supabaseClient.from('user_state').upsert({
+   user_id:currentUser.id,likes:st.likes,playlist:st.list,found:st.found,no:st.no,
+   theme:document.documentElement.dataset.theme,updated_at:new Date().toISOString()});
+ },700)}
+async function loadCloudState(){
+ if(!supabaseClient||!currentUser)return;
+ const {data}=await supabaseClient.from('user_state').select('*').eq('user_id',currentUser.id).maybeSingle();
+ if(data){
+  if(data.likes?.length||data.playlist?.length){
+   st.likes=data.likes||[];st.list=data.playlist||[];st.found=data.found||[];st.no=data.no||[]}
+  if(data.theme)applyTheme(data.theme);
+  render()}
+ queueCloudSave()}
+async function refreshAccount(){
+ if(!supabaseClient){accountSay('Cuentas con correo: falta conectar el proyecto de Supabase.');return}
+ const {data}=await supabaseClient.auth.getSession();
+ currentUser=data.session?.user||null;
+ $('signOut').hidden=!currentUser;
+ $('sendMagicLink').hidden=Boolean(currentUser);
+ $('accountEmail').hidden=Boolean(currentUser);
+ if(currentUser){accountSay('Sesión iniciada como '+currentUser.email+'. Tus gustos se sincronizan.');loadCloudState()}
+ else accountSay('Sin iniciar sesión puedes seguir usando Listening Top.')}
+async function initAccount(){
+ $('ca').onclick=()=>say('Apple Music se conectará con MusicKit cuando configuremos Apple Developer.');
+ $('csc').onclick=()=>say('SoundCloud se conectará cuando registremos la app de SoundCloud.');
+ if(!SUPABASE_URL||!SUPABASE_ANON_KEY||!window.supabase){refreshAccount();return}
+ supabaseClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
+ $('sendMagicLink').onclick=async()=>{
+  const email=$('accountEmail').value.trim();
+  if(!email){accountSay('Escribe tu correo.');return}
+  accountSay('Enviando enlace…');
+  const {error}=await supabaseClient.auth.signInWithOtp({email,options:{emailRedirectTo:location.origin+location.pathname}});
+  accountSay(error?'No se pudo enviar: '+error.message:'Revisa tu correo y toca el enlace para entrar.')};
+ $('signOut').onclick=async()=>{await supabaseClient.auth.signOut();currentUser=null;refreshAccount()};
+ supabaseClient.auth.onAuthStateChange(()=>refreshAccount());
+ refreshAccount()}
+initAccount();
 
 let installPrompt;
 window.addEventListener('beforeinstallprompt',e=>{
