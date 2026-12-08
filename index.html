@@ -333,6 +333,13 @@ label.row{flex-wrap:nowrap}label.row span{flex:1;min-width:0}label.row input[typ
  #miniPlayer{padding:8px 10px}
  #miniPlayer button{width:46px;height:46px;min-height:46px}
 }
+
+button{position:relative;overflow:hidden;transition:transform .16s ease,box-shadow .2s ease,background .2s ease}
+button:active{transform:scale(.96)}
+button .ripple{position:absolute;border-radius:50%;pointer-events:none;background:color-mix(in srgb,var(--accent) 38%,transparent);transform:scale(0);animation:ripple .55s ease-out forwards}
+@keyframes ripple{to{transform:scale(2.6);opacity:0}}
+button:disabled{opacity:.55;transform:none}
+@media(prefers-reduced-motion:reduce){button .ripple{display:none}}
 </style></head><body><main>
 <div class="topbar"><button type="button" id="openMenu" aria-label="Abrir menú" aria-expanded="false" aria-controls="sideMenu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v2H4zm0 5h16v2H4zm0 5h16v2H4z"/></svg></button><div><h1>Tu música,<br><em>a tu medida.</em></h1><p class="m">Mezcla y reordena canciones según tus gustos hasta llenar el tiempo que elijas.</p></div></div>
 <div id="menuOverlay" hidden></div>
@@ -1186,6 +1193,26 @@ $('tabVideo').onclick=()=>setPlayerTab('video');
 $('tabLyrics').onclick=()=>setPlayerTab('lyrics');
 $('prevSong').onclick=()=>nextSong(-1);
 $('nextSong').onclick=()=>nextSong(1);
+
+// Botones con JavaScript: respuesta al toque, vibración suave y atajos
+document.addEventListener('pointerdown',e=>{
+ const button=e.target.closest('button');if(!button||button.disabled)return;
+ const rect=button.getBoundingClientRect(),size=Math.max(rect.width,rect.height);
+ const ripple=document.createElement('span');ripple.className='ripple';
+ ripple.style.width=ripple.style.height=size+'px';
+ ripple.style.left=(e.clientX-rect.left-size/2)+'px';
+ ripple.style.top=(e.clientY-rect.top-size/2)+'px';
+ button.append(ripple);setTimeout(()=>ripple.remove(),600);
+ if(navigator.vibrate&&button.closest('#player,#miniPlayer'))navigator.vibrate(8);
+});
+document.addEventListener('keydown',e=>{
+ if(/INPUT|TEXTAREA/.test(document.activeElement?.tagName||''))return;
+ if(e.code==='Space'){e.preventDefault();togglePlayback()}
+ else if(e.key==='ArrowRight'&&e.shiftKey)nextSong(1);
+ else if(e.key==='ArrowLeft'&&e.shiftKey)nextSong(-1);
+ else if(e.key==='ArrowRight')seekTo(Math.min(playbackDuration()||0,playbackTime()+10));
+ else if(e.key==='ArrowLeft')seekTo(Math.max(0,playbackTime()-10));
+});
 function togglePlayback(){
  if(playbackBlocked||!currentVideoId)return;
  try{
