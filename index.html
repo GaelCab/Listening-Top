@@ -7,10 +7,13 @@
 <script>document.documentElement.dataset.theme=localStorage.ltTheme==='light'?'light':'dark'</script>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
-:root{--bg:#0f1115;--surface:#1a1625;--surface2:#1e1e24;--accent:#8b5cf6;--accent2:#ec4899;--dynamic:#8b5cf6;--text:#f7f7fa;--muted:#a7a7b3;--line:#ffffff14;--panel:linear-gradient(145deg,#1a1625d9,#121218e6);--glass:#ffffff0d;--hover:#ffffff14;--dropdown:#1e1e24f2;--lyrics:#0f1115;--shadow:#0006}
+:root{--bg:#0f1115;--surface:#1a1625;--surface2:#1e1e24;--accent:#8b5cf6;--accent2:#ec4899;--dynamic:#8b5cf6;--dynamic2:#ec4899;--text:#f7f7fa;--muted:#a7a7b3;--line:#ffffff14;--panel:linear-gradient(145deg,#1a1625d9,#121218e6);--glass:#ffffff0d;--hover:#ffffff14;--dropdown:#1e1e24f2;--lyrics:#0f1115;--shadow:#0006}
 html[data-theme=light]{--bg:#ffffff;--surface:#ecfeff;--surface2:#f0fdff;--accent:#06b6d4;--accent2:#0891b2;--dynamic:#06b6d4;--text:#102027;--muted:#52646d;--line:#0e74902b;--panel:linear-gradient(145deg,#ffffff,#ecfeff);--glass:#ffffffb8;--hover:#cffafe;--dropdown:#fffffff5;--lyrics:#f8feff;--shadow:#0e74901f}
 *{box-sizing:border-box}
 body{margin:0;background:radial-gradient(900px 520px at 85% -10%,color-mix(in srgb,var(--accent) 16%,transparent),transparent 60%),radial-gradient(760px 460px at -10% 18%,color-mix(in srgb,var(--accent2) 12%,transparent),transparent 58%),var(--bg);color:var(--text);font-family:Inter,system-ui,-apple-system,Segoe UI,sans-serif;padding-bottom:96px}
+body::before{content:"";position:fixed;inset:-25%;pointer-events:none;z-index:-1;opacity:0;filter:blur(70px) saturate(1.25);background:radial-gradient(38% 30% at 22% 28%,color-mix(in srgb,var(--dynamic) 72%,transparent),transparent 70%),radial-gradient(42% 34% at 78% 22%,color-mix(in srgb,var(--dynamic2) 62%,transparent),transparent 72%),radial-gradient(46% 38% at 55% 82%,color-mix(in srgb,var(--dynamic) 55%,transparent),transparent 74%);transition:opacity .6s ease}
+html.aurora-viva body::before{opacity:.62;animation:auroraWaves 16s ease-in-out infinite alternate}
+@keyframes auroraWaves{0%{transform:translate3d(-4%,-2%,0) rotate(-3deg) scale(1)}50%{transform:translate3d(4%,3%,0) rotate(3deg) scale(1.08)}100%{transform:translate3d(-2%,5%,0) rotate(-1deg) scale(1.04)}}
 body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:30;box-shadow:inset 0 0 72px 10px color-mix(in srgb,var(--dynamic) 24%,transparent)}
 main{max-width:1120px;margin:auto;padding:28px 18px 40px}
 .topbar{display:flex;align-items:flex-start;gap:14px}
@@ -160,6 +163,8 @@ nav .sel{border-color:var(--accent);background:none;color:#fff}
 <button type="button" id="themeLight"><strong>Modo claro</strong><br><span class="m">Fondo blanco y acento cian</span></button>
 <button type="button" id="themeDark"><strong>Modo oscuro</strong><br><span class="m">Fondo oscuro, morado y rosa</span></button>
 </div>
+<h3>Fondo personalizado</h3>
+<label class="row"><input type="checkbox" id="auroraToggle"><span><strong>Aurora viva</strong><br><span class="m">Fondo difuminado en movimiento, con colores de la portada que suena.</span></span></label>
 <h3>Actividad en este dispositivo</h3>
 <p class="m">Por ahora se guarda solo en este teléfono o navegador. Cuando conectemos Supabase, aquí podrás ver también la actividad general de la página y la app.</p>
 <div id="activitySummary" class="m"></div>
@@ -249,7 +254,13 @@ document.addEventListener('DOMContentLoaded',()=>{
    return}
   $(target==='account'?'accountPanel':'connectPanel').scrollIntoView({behavior:'smooth',block:'start'})});
  $('themeLight').onclick=()=>applyTheme('light');
- $('themeDark').onclick=()=>applyTheme('dark')});
+ $('themeDark').onclick=()=>applyTheme('dark');
+ const aurora=localStorage.ltAurora!=='off';
+ document.documentElement.classList.toggle('aurora-viva',aurora);
+ $('auroraToggle').checked=aurora;
+ $('auroraToggle').onchange=e=>{
+  document.documentElement.classList.toggle('aurora-viva',e.target.checked);
+  localStorage.ltAurora=e.target.checked?'on':'off'}});
 let queue=[],qIndex=-1,currentSong,playerTab='video',ytPlayer,lyricsLines=[],lyricsFor,lyricsSynced=false,playToken=0;
 try{Object.assign(st,JSON.parse(localStorage.lt||'{}'))}catch{}
 // Deezer: catálogo público con artistas relacionados (JSONP, sin clave)
@@ -714,12 +725,16 @@ function setDynamicColor(src){
     const max=Math.max(data[i],data[i+1],data[i+2]),min=Math.min(data[i],data[i+1],data[i+2]);
     if(max<45||max-min<28)continue;
     r+=data[i];g+=data[i+1];b+=data[i+2];n++}
-   if(n)document.documentElement.style.setProperty('--dynamic',`rgb(${Math.round(r/n)},${Math.round(g/n)},${Math.round(b/n)})`);
+   if(n){const R=Math.round(r/n),G=Math.round(g/n),B=Math.round(b/n);
+    document.documentElement.style.setProperty('--dynamic',`rgb(${R},${G},${B})`);
+    document.documentElement.style.setProperty('--dynamic2',`rgb(${B},${R},${G})`)}
   }catch{}};
  img.src=src}
 async function play(s,list){trackActivity('play',s.t+' · '+s.a);
  const token=++playToken;
- try{ytPlayer?.pauseVideo?.();ytPlayer?.stopVideo?.()}catch{}
+ try{ytPlayer?.mute?.();ytPlayer?.pauseVideo?.();ytPlayer?.stopVideo?.()}catch{}
+ const muteTimer=setInterval(()=>{if(token!==playToken){clearInterval(muteTimer);return}try{ytPlayer?.mute?.();ytPlayer?.pauseVideo?.()}catch{}},250);
+ setTimeout(()=>clearInterval(muteTimer),15000);
  current=s.id;queue=list;qIndex=list.indexOf(s);currentSong=s;
  lyricsLines=[];lyricsFor=undefined;lyricsSynced=false;
  $('player').hidden=false;$('playerTitle').textContent=s.t;$('playerArtist').textContent=s.a;
@@ -737,7 +752,7 @@ async function play(s,list){trackActivity('play',s.t+' · '+s.a);
  loadLyrics(s,videoId);
  await loadYouTubeApi();if(token!==playToken)return;
  if(ytPlayer?.loadVideoById){
-  ytPlayer.loadVideoById(videoId);
+  clearInterval(muteTimer);try{ytPlayer.unMute?.()}catch{} ytPlayer.loadVideoById(videoId);
   setTimeout(()=>{if(token===playToken)try{ytPlayer.playVideo()}catch{}},350);
   setTimeout(()=>{if(token===playToken&&ytPlayer.getPlayerState?.()!==1)try{ytPlayer.playVideo()}catch{}},1400);
  }else ytPlayer=new YT.Player('ytBox',{videoId,playerVars:{autoplay:1,rel:0,playsinline:1},events:{
