@@ -490,7 +490,7 @@ html.module-hide-status #playerStatus{display:none}
 <div class="controls"><button type="button" id="prevSong" aria-label="Anterior"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6h2v12H6zm3.5 6 8.5 6V6z"/></svg></button><button type="button" id="togglePlay" class="pri" aria-label="Reproducir o pausar"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></button><button type="button" id="nextSong" aria-label="Siguiente"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 6h2v12h-2zM6 18l8.5-6L6 6z"/></svg></button></div>
 </section>
 <p class="m homeView" id="msg" role="status">Agrega una canción para empezar a armar tu sesión.</p>
-<section class="panel" id="statsPanel" hidden aria-labelledby="statsTitle"><h2 id="statsTitle">Estadísticas</h2><p class="m">Tus gustos y tu actividad en este dispositivo, fuera de la página principal.</p><div id="tasteStats"></div><h3>Actividad en este dispositivo</h3><p class="m">Solo se guarda en este dispositivo.</p><div id="activitySummary" class="m"></div><ul id="activityList" class="m"></ul><button type="button" id="clearActivity">Borrar actividad local</button></section>
+<section class="panel" id="statsPanel" hidden aria-labelledby="statsTitle"><h2 id="statsTitle">Estadísticas</h2><p class="m">Tus gustos y tu actividad en este dispositivo, fuera de la página principal.</p><div id="tasteStats"></div><h3>Tu Wrapped</h3><p class="m">Con tu permiso, Listening Top mide cuánto tiempo escuchas cada canción aquí, incluso sin internet: se guarda en tu dispositivo y se sincroniza cuando vuelva la conexión y tengas sesión. La misma canción escuchada en otra plataforma se suma a la misma fila cuando conectas esa plataforma; fuera de Listening Top solo se guarda lo que cada servicio autoriza mostrar (tu top o tus “Me gusta”), nunca un historial completo ajeno.</p><label class="row"><input type="checkbox" id="wrappedConsent"><span><strong>Medir mi tiempo de escucha</strong><br><span class="m">Sin tu permiso no se mide nada. Puedes exportar o borrar estos datos cuando quieras.</span></span></label><div id="wrappedBox"></div><div class="row"><button type="button" id="exportWrapped">Exportar mis datos</button><button type="button" id="clearWrapped">Borrar mis datos de escucha</button></div><h3>Actividad en este dispositivo</h3><p class="m">Solo se guarda en este dispositivo.</p><div id="activitySummary" class="m"></div><ul id="activityList" class="m"></ul><button type="button" id="clearActivity">Borrar actividad local</button></section>
 <section class="panel" id="eqPanel" hidden aria-labelledby="eqTitle"><h2 id="eqTitle">Ecualizador</h2><p class="m"><strong>No cambia las canciones de YouTube</strong>, porque YouTube no permite ecualizar su reproductor incrustado. Sí se aplica a tus archivos de <strong>Sin conexión</strong>.</p><div class="row"><button type="button" id="eqTest">Probar ecualizador</button><span class="m">Suena una prueba para escuchar el cambio al mover las bandas.</span></div>
 <div class="row" role="group" aria-label="Presets de ecualizador">
 <button type="button" data-eq-preset="plano">Plano</button>
@@ -668,7 +668,7 @@ function dzRequest(path,params){return new Promise(done=>{
  const end=r=>{clearTimeout(timer);window[f]=()=>{};s.remove();done(r)},timer=setTimeout(()=>end({}),8000);
  window[f]=end;s.onerror=()=>end({});
  s.src='https://api.deezer.com/'+path+'?'+new URLSearchParams({...params,output:'jsonp',callback:f});document.body.append(s)})}
-const song=r=>({id:r.id,t:r.title_short||r.title,full:r.title,a:r.artist.name,aid:r.artist.id,alb:r.album?.title||'',img:r.album?.cover_medium,preview:r.preview,sec:r.duration,pop:r.rank});
+const song=r=>({id:r.id,t:r.title_short||r.title,full:r.title,a:r.artist.name,aid:r.artist.id,alb:r.album?.title||'',albId:r.album?.id||'',genre:'',isrc:r.isrc||'',img:r.album?.cover_medium,preview:r.preview,sec:r.duration,pop:r.rank});
 const normSearch=t=>{
  let x=String(t||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
  const numbers={'noventa y cinco':'95','noventaicinco':'95','noventa y cuatro':'94','noventa y tres':'93','noventa y dos':'92','noventa y uno':'91','ochenta y cinco':'85','setenta y cinco':'75','sesenta y cinco':'65','cincuenta y cinco':'55','cuarenta y cinco':'45','treinta y cinco':'35','veinticinco':'25','veinte':'20','diecinueve':'19','dieciocho':'18','diecisiete':'17','dieciseis':'16','quince':'15','catorce':'14','trece':'13','doce':'12','once':'11','diez':'10','nueve':'9','ocho':'8','siete':'7','seis':'6','cinco':'5','cuatro':'4','tres':'3','dos':'2','uno':'1'};
@@ -750,7 +750,7 @@ async function itunesSongs(text){
  const r=await jsonp('https://itunes.apple.com/search',{term:text,media:'music',entity:'song',limit:50,country:'MX'});
  return (r.results||[]).map(x=>({
   id:'itunes:'+x.trackId,t:x.trackName,full:x.trackName,a:x.artistName,artists:x.artistName,
-  aid:'itunes-artist:'+x.artistId,alb:x.collectionName||'',img:(x.artworkUrl100||'').replace('100x100','300x300'),
+  aid:'itunes-artist:'+x.artistId,alb:x.collectionName||'',genre:x.primaryGenreName||'',img:(x.artworkUrl100||'').replace('100x100','300x300'),
   preview:x.previewUrl,sec:Math.round((x.trackTimeMillis||0)/1000),pop:0,source:'Apple Music'}))}
 async function youtubeSongs(text){
  try{
@@ -1220,6 +1220,7 @@ function updateProgress(){
  $('miniProgressFill').style.width=(duration?Math.min(100,t/duration*100):0)+'%';
  if(currentVideoId&&$('playerStatus').textContent.startsWith('Buscando la canción'))$('playerStatus').textContent='Video exacto cargado.';
  syncLyrics();
+ if(typeof wrappedTick==='function')wrappedTick();
  try{if('mediaSession' in navigator&&duration>0)navigator.mediaSession.setPositionState({duration,playbackRate:1,position:Math.min(t,duration)})}catch{}}
 setInterval(updateProgress,500);
 const PLAY_ICON='<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>';
@@ -1411,7 +1412,7 @@ function stopPlaybackCleanly(message){
  setPlayIcon(false);
  $('seek').value=0;$('timeNow').textContent='0:00';$('timeEnd').textContent='0:00';
  if(message)$('playerStatus').innerHTML=message}
-async function play(s,list){userPaused=false;playbackBlocked=true;currentVideoId='';videoCandidates=[];candidateIndex=-1;trackActivity('play',s.t+' · '+s.a);
+async function play(s,list){if(typeof wrappedFlush==='function')wrappedFlush();userPaused=false;playbackBlocked=true;currentVideoId='';videoCandidates=[];candidateIndex=-1;trackActivity('play',s.t+' · '+s.a);
  const token=++playToken;
  try{ytPlayer?.stopVideo?.()}catch{}
  current=s.id;queue=list;qIndex=list.indexOf(s);currentSong=s;
@@ -1467,6 +1468,7 @@ async function play(s,list){userPaused=false;playbackBlocked=true;currentVideoId
   onError:()=>window.__ltHandleVideoError?.(),
   onStateChange:e=>{
    setPlayIcon(e.data===1&&!playbackBlocked);
+   if(e.data===2&&typeof wrappedFlush==='function')wrappedFlush();
    if(e.data===1&&!playbackBlocked){userPaused=false;try{ytPlayer.unMute?.();ytPlayer.setVolume?.(100)}catch{}}
    if(e.data===2&&!playbackBlocked&&currentVideoId&&playbackTime()>1)userPaused=true;
    if('mediaSession' in navigator)navigator.mediaSession.playbackState=e.data===1&&!playbackBlocked?'playing':'paused';
@@ -1605,6 +1607,7 @@ setInterval(()=>{
 let wakeLock=null;
 async function keepScreenAwake(){try{if('wakeLock' in navigator&&!document.hidden)wakeLock=await navigator.wakeLock.request('screen')}catch{}}
 document.addEventListener('visibilitychange',()=>{
+ if(document.hidden&&typeof wrappedFlush==='function')wrappedFlush();
  if(!currentSong||userPaused)return;
  [400,1400,3000].forEach(ms=>setTimeout(()=>{if(currentSong&&!userPaused&&!playbackBlocked&&currentVideoId)try{ytPlayer?.playVideo?.()}catch{}},ms));
  if(!document.hidden)keepScreenAwake();
@@ -1618,6 +1621,7 @@ $('miniOpen').onclick=()=>$('player').scrollIntoView({behavior:'smooth',block:'s
 $('seek').max=1000;
 $('seek').oninput=()=>{const duration=playbackDuration();if(duration)seekTo(duration*$('seek').value/1000)};
 $('closePlayer').onclick=()=>{
+ if(typeof wrappedFlush==='function')wrappedFlush();
  playbackBlocked=true;currentVideoId='';videoCandidates=[];candidateIndex=-1;
  try{ytPlayer?.stopVideo?.()}catch{}
  $('player').hidden=true;$('miniPlayer').hidden=true;current=undefined;currentSong=undefined;render()};
@@ -1627,15 +1631,164 @@ function rows(list){const box=document.createElement('div');
   const img=d.querySelector('img'),[playButton,y,n]=d.querySelectorAll('button');img.onclick=()=>play(s,list);img.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();play(s,list)}};playButton.onclick=()=>play(s,list);
   y.onclick=()=>{liked?st.likes=st.likes.filter(l=>!sameSong(l,s)):like(s);render()};
   n.onclick=()=>{st.no.push(s.id);for(const k of ['likes','list','found'])st[k]=st[k].filter(x=>x.id!==s.id);render()};box.append(d)});return box}
+/* Tu Wrapped: tiempo de escucha con consentimiento, cola offline y suma multiplataforma.
+   Sin permiso no se mide nada. Los segundos solo se cuentan dentro de Listening Top;
+   de otras plataformas solo se marca presencia cuando conectas (top/Me gusta que autoricen). */
+function wrappedConsentOn(){return localStorage.ltWrappedConsent==='on'}
+function getListenStats(){try{return JSON.parse(localStorage.ltListenStats||'{}')}catch{return{}}}
+function saveListenStats(x){try{localStorage.ltListenStats=JSON.stringify(x)}catch{}}
+function getListenQueue(){try{return JSON.parse(localStorage.ltListenQueue||'[]')}catch{return[]}}
+function saveListenQueue(x){try{localStorage.ltListenQueue=JSON.stringify(x)}catch{}}
+function canonicalKey(s){
+ if(!s)return'';
+ if(s.isrc)return'isrc:'+String(s.isrc).toUpperCase().replace(/[^A-Z0-9]/g,'');
+ const artist=compactSearch(cleanArtist(String(s.artists||s.a||'').split(/,|&/)[0]));
+ const title=songTitleKey(s);
+ return artist+'|'+title}
+const wrappedGenreAsked=new Set();
+async function fetchSongGenre(s,key){
+ if(!s.albId||wrappedGenreAsked.has(s.albId))return;
+ wrappedGenreAsked.add(s.albId);
+ try{
+  const album=await dz('album/'+s.albId);
+  const genre=album?.genres?.data?.[0]?.name||'';
+  if(genre){
+   s.genre=genre;
+   const stats=getListenStats();
+   if(stats[key]&&!stats[key].genre){stats[key].genre=genre;saveListenStats(stats)}
+   if(!$('statsPanel').hidden)renderWrapped()}
+ }catch{}}
+function recordListen(song,seconds,source){
+ if(!wrappedConsentOn()||!song||!(seconds>=3))return;
+ const key=canonicalKey(song);if(!key)return;
+ const stats=getListenStats();
+ const rec=stats[key]||{t:song.t,a:song.a,genre:song.genre||'',seconds:0,plays:0,sources:{}};
+ rec.seconds+=seconds;rec.lastAt=new Date().toISOString();
+ rec.sources[source]=(rec.sources[source]||0)+seconds;
+ if(song.genre&&!rec.genre)rec.genre=song.genre;
+ stats[key]=rec;saveListenStats(stats);
+ const q=getListenQueue();
+ q.push({key,t:song.t,a:song.a,genre:rec.genre||'',seconds:Math.round(seconds),source,at:new Date().toISOString()});
+ saveListenQueue(q.slice(-500));
+ if(!rec.genre)fetchSongGenre(song,key);
+ if(!$('statsPanel').hidden)renderWrapped()}
+function countListenPlay(song){
+ if(!wrappedConsentOn()||!song)return;
+ const key=canonicalKey(song);if(!key)return;
+ const stats=getListenStats();
+ const rec=stats[key]||{t:song.t,a:song.a,genre:song.genre||'',seconds:0,plays:0,sources:{}};
+ rec.plays=(rec.plays||0)+1;stats[key]=rec;saveListenStats(stats)}
+function wrappedMarkSource(song,source){
+ if(!wrappedConsentOn()||!song)return;
+ const key=canonicalKey(song);if(!key)return;
+ const stats=getListenStats();
+ const rec=stats[key]||{t:song.t,a:song.a,genre:song.genre||'',seconds:0,plays:0,sources:{}};
+ if(!(source in rec.sources))rec.sources[source]=0;
+ if(song.genre&&!rec.genre)rec.genre=song.genre;
+ stats[key]=rec;saveListenStats(stats);
+ const q=getListenQueue();
+ q.push({key,t:song.t,a:song.a,genre:rec.genre||'',seconds:0,source,at:new Date().toISOString()});
+ saveListenQueue(q.slice(-500));
+ if(!rec.genre)fetchSongGenre(song,key)}
+let listenSongId=null,listenLastTime=0,listenAccum=0,listenCountedPlay=false;
+function wrappedFlush(){
+ if(listenAccum>=3&&currentSong)recordListen(currentSong,listenAccum,'listening_top');
+ listenAccum=0}
+function wrappedTick(){
+ if(!wrappedConsentOn()){listenLastTime=0;return}
+ if(!currentSong||playbackBlocked||!currentVideoId){listenLastTime=0;return}
+ let state=-1;try{state=ytPlayer?.getPlayerState?.()}catch{}
+ const t=playbackTime();
+ if(listenSongId!==currentSong.id){wrappedFlush();listenSongId=currentSong.id;listenLastTime=t;listenAccum=0;listenCountedPlay=false}
+ if(state===1){
+  if(!listenCountedPlay){listenCountedPlay=true;countListenPlay(currentSong)}
+  const delta=t-listenLastTime;
+  if(delta>0&&delta<=1.5)listenAccum+=delta;
+  if(listenAccum>=20)wrappedFlush()}
+ listenLastTime=t}
+let offlineListenName=null,offlineLastTime=0,offlineAccum=0;
+function flushOfflineListen(){
+ if(offlineAccum>=3&&offlineListenName)recordListen({t:offlineListenName,a:'Sin conexión',artists:''},offlineAccum,'sin_conexion');
+ offlineAccum=0}
+setInterval(()=>{
+ if(!wrappedConsentOn())return;
+ const audio=$('offlineAudio');
+ if(!audio||audio.paused||!audio.dataset?.songName)return;
+ const t=audio.currentTime||0;
+ if(offlineListenName!==audio.dataset.songName){flushOfflineListen();offlineListenName=audio.dataset.songName;offlineLastTime=t}
+ const delta=t-offlineLastTime;
+ if(delta>0&&delta<=2)offlineAccum+=delta;
+ offlineLastTime=t;
+ if(offlineAccum>=20)flushOfflineListen()},1000);
+async function flushListenQueue(){
+ if(!wrappedConsentOn()||!supabaseClient||!currentUser||!navigator.onLine)return;
+ const q=getListenQueue();if(!q.length)return;
+ try{
+  const rows=q.map(e=>({user_id:currentUser.id,canonical_key:e.key,title:e.t,artist:e.a,genre:e.genre||null,seconds:Math.round(e.seconds||0),source:e.source,played_at:e.at}));
+  const {error}=await supabaseClient.from('listen_events').insert(rows);
+  if(!error){saveListenQueue([]);if(!$('statsPanel').hidden)renderWrapped()}
+ }catch{}}
+window.addEventListener('online',()=>flushListenQueue());
+window.addEventListener('pagehide',()=>{wrappedFlush();flushOfflineListen()});
+setInterval(()=>flushListenQueue(),60000);
+function renderWrapped(){
+ const box=$('wrappedBox');if(!box)return;
+ const stats=getListenStats(),entries=Object.values(stats).filter(x=>x&&x.seconds>=0);
+ const totalSec=entries.reduce((n,x)=>n+(x.seconds||0),0);
+ const totalPlays=entries.reduce((n,x)=>n+(x.plays||0),0);
+ const pending=getListenQueue().length;
+ const topSongs=entries.filter(x=>x.seconds>0).sort((a,b)=>b.seconds-a.seconds).slice(0,5);
+ const byArtist=new Map(),byGenre=new Map();
+ entries.forEach(x=>{
+  byArtist.set(x.a,(byArtist.get(x.a)||0)+(x.seconds||0));
+  if(x.genre)byGenre.set(x.genre,(byGenre.get(x.genre)||0)+(x.seconds||0))});
+ const topArtists=[...byArtist.entries()].filter(([,s])=>s>0).sort((a,b)=>b[1]-a[1]).slice(0,5);
+ const topGenres=[...byGenre.entries()].sort((a,b)=>b[1]-a[1]).slice(0,5);
+ const fmtMin=s=>s>=3600?Math.round(s/360)/10+' h':Math.max(1,Math.round(s/60))+' min';
+ let html='';
+ if(!wrappedConsentOn()&&!entries.length)html='<p class="m">Activa la medición para ver aquí tu tiempo escuchado, tus canciones y artistas más escuchados.</p>';
+ else if(!entries.length)html='<p class="m">Todavía no hay tiempo medido. Reproduce una canción y vuelve aquí.</p>';
+ else{
+  html=`<div class="row"><span class="chip">${fmtMin(totalSec)} escuchados</span><span class="chip">${entries.length} canciones</span><span class="chip">${totalPlays} reproducciones</span></div>`;
+  if(topSongs.length)html+='<h3>Canciones más escuchadas</h3>'+topSongs.map(x=>{const p=totalSec?Math.round(x.seconds/totalSec*100):0;const srcs=Object.keys(x.sources||{}).filter(k=>k!=='listening_top');return `<p>${esc(x.t)} <span class="m">· ${esc(x.a)} · ${fmtMin(x.seconds)}${x.plays?' · '+x.plays+' vez'+(x.plays>1?'es':''):''}${srcs.length?' · también en '+esc(srcs.join(', ')):''}</span></p><div class="meter"><i style="width:${p}%"></i></div>`}).join('');
+  if(topArtists.length)html+='<h3>Artistas más escuchados</h3>'+topArtists.map(([name,s])=>{const p=totalSec?Math.round(s/totalSec*100):0;return `<p>${esc(name)} <span class="m">${p}% · ${fmtMin(s)}</span></p><div class="meter"><i style="width:${p}%"></i></div>`}).join('');
+  if(topGenres.length)html+='<h3>Géneros más escuchados</h3>'+topGenres.map(([name,s])=>{const p=totalSec?Math.round(s/totalSec*100):0;return `<p>${esc(name)} <span class="m">${p}% · ${fmtMin(s)}</span></p><div class="meter"><i style="width:${p}%"></i></div>`}).join('');
+  else html+='<p class="m">Los géneros se llenan cuando el catálogo los comparte para tus canciones.</p>'}
+ if(pending)html+=`<p class="m">${pending} evento${pending>1?'s':''} guardado${pending>1?'s':''} en este dispositivo esperando sincronizar (vuelve la conexión y ten sesión iniciada).</p>`;
+ box.innerHTML=html}
+document.addEventListener('DOMContentLoaded',()=>{
+ const toggle=$('wrappedConsent');
+ if(toggle){
+  toggle.checked=wrappedConsentOn();
+  toggle.onchange=()=>{
+   localStorage.ltWrappedConsent=toggle.checked?'on':'off';
+   if(!toggle.checked){wrappedFlush();flushOfflineListen()}
+   else flushListenQueue();
+   renderWrapped()}}
+ const exportBtn=$('exportWrapped');
+ if(exportBtn)exportBtn.onclick=()=>{
+  const data={exportedAt:new Date().toISOString(),consent:wrappedConsentOn(),stats:getListenStats(),pending:getListenQueue()};
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));
+  a.download='listening-top-wrapped.json';a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
+ const clearBtn=$('clearWrapped');
+ if(clearBtn)clearBtn.onclick=async()=>{
+  if(!confirm('¿Borrar tu tiempo de escucha medido en este dispositivo y en tu cuenta?'))return;
+  wrappedFlush();flushOfflineListen();
+  localStorage.removeItem('ltListenStats');localStorage.removeItem('ltListenQueue');
+  if(supabaseClient&&currentUser){try{await supabaseClient.from('listen_events').delete().eq('user_id',currentUser.id)}catch{}}
+  renderWrapped()}});
 function renderStats(){
  const box=$('tasteStats');if(!box)return;
  const t=taste();
- if(!st.likes.length){box.innerHTML='<p class="m">Agrega canciones en Inicio para ver tus estadísticas.</p>';return}
+ if(!st.likes.length){box.innerHTML='<p class="m">Agrega canciones en Inicio para ver tus estadísticas.</p>';if(typeof renderWrapped==='function')renderWrapped();return}
  const mins=st.likes.reduce((n,s)=>n+s.sec,0)/st.likes.length/60;
  const totalMins=Math.round(st.likes.reduce((n,s)=>n+s.sec,0)/60);
  box.innerHTML='<h3>Tus gustos</h3>'+t.slice(0,6).map(x=>{const p=Math.round(x.n/st.likes.length*100);return `<p>${esc(x.name)} <span class="m">${p}%</span></p><div class="meter"><i style="width:${p}%"></i></div>`}).join('')
   +`<div class="row"><span class="chip">${st.likes.length} canciones</span><span class="chip">${t.length} artistas</span><span class="chip">${totalMins} min en tus gustos</span><span class="chip">canciones de ${mins.toFixed(1)} min en promedio</span></div>`;
- if(typeof renderActivity==='function')renderActivity()}
+ if(typeof renderActivity==='function')renderActivity();
+ if(typeof renderWrapped==='function')renderWrapped()}
 function render(){
  $('emptyState').hidden=Boolean(st.likes.length||st.list.length);
  $('tasteCount').textContent=st.likes.length?'· '+st.likes.length+' canciones':'';
@@ -1678,7 +1831,7 @@ $('importFile').addEventListener('change',async e=>{
   await importBulk();
  }catch{say('No pude leer ese archivo.')}});$('make').onclick=async()=>{if($('bulk').value.trim())await importBulk();run(false)};
 $('len').oninput=()=>$('lenTxt').textContent=$('len').value+' min';
-async function load(src,items){say('Analizando tu cuenta…');let n=0;for(const [t,a] of items.slice(0,20)){const s=await find(a+' '+t);if(s){like(s);n++}}render();say(n?n+' canciones de tu cuenta se sumaron a tus gustos.':'Conecté tu cuenta, pero no encontré canciones para analizar.')}
+async function load(src,items){say('Analizando tu cuenta…');let n=0;for(const [t,a] of items.slice(0,20)){const s=await find(a+' '+t);if(s){like(s);if(typeof wrappedMarkSource==='function')wrappedMarkSource(s,src==='s'?'spotify':'youtube_music');n++}}render();say(n?n+' canciones de tu cuenta se sumaron a tus gustos.':'Conecté tu cuenta, pero no encontré canciones para analizar.')}
 async function api(url,token){const r=await fetch(url,{headers:{Authorization:'Bearer '+token}});if(!r.ok)throw Error('Error '+r.status);return r.json()}
 const b64=u=>btoa(String.fromCharCode(...u)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=/g,'');
 $('cs').onclick=async()=>{
@@ -1807,7 +1960,7 @@ async function renderOffline(){
    playBtn.onclick=()=>{
     const audio=$('offlineAudio');
     if(audio.dataset.url)URL.revokeObjectURL(audio.dataset.url);
-    audio.src=URL.createObjectURL(song.blob);audio.dataset.url=audio.src;audio.hidden=false;ensureAudioLab();audio.play().catch(()=>{})};
+    audio.src=URL.createObjectURL(song.blob);audio.dataset.url=audio.src;audio.dataset.songName=song.name;audio.hidden=false;ensureAudioLab();audio.play().catch(()=>{})};
    const delBtn=document.createElement('button');delBtn.textContent='Borrar';
    delBtn.onclick=async()=>{await offlineTx('readwrite',store=>store.delete(song.id));renderOffline()};
    row.append(playBtn,delBtn);list.append(row)});

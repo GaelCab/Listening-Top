@@ -86,3 +86,35 @@ create policy "insert own analytics" on public.analytics_events
 drop policy if exists "read own analytics" on public.analytics_events;
 create policy "read own analytics" on public.analytics_events
   for select using (auth.uid() = user_id);
+
+-- Tu Wrapped: tiempo de escucha medido con consentimiento.
+-- La app guarda en el dispositivo y sincroniza estos eventos cuando hay
+-- sesion e internet. La misma cancion en otra plataforma comparte
+-- canonical_key (ISRC si existe; si no, artista normalizado + titulo),
+-- asi los segundos de cada fuente se suman al agregarse por clave.
+-- 'seconds' = 0 significa presencia marcada desde otra plataforma
+-- (top o Me gusta autorizados), sin segundos conocidos ahi.
+create table if not exists public.listen_events (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  canonical_key text not null,
+  title text,
+  artist text,
+  genre text,
+  seconds integer not null default 0 check (seconds >= 0),
+  source text not null check (source in ('listening_top','spotify','youtube_music','sin_conexion')),
+  played_at timestamptz not null default now(),
+  created_at timestamptz not null default now()
+);
+create index if not exists listen_events_user_key_idx
+  on public.listen_events (user_id, canonical_key);
+alter table public.listen_events enable row level security;
+drop policy if exists "own listen events read" on public.listen_events;
+create policy "own listen events read" on public.listen_events
+  for select using (auth.uid() = user_id);
+drop policy if exists "own listen events insert" on public.listen_events;
+create policy "own listen events insert" on public.listen_events
+  for insert with check (auth.uid() = user_id);
+drop policy if exists "own listen events delete" on public.listen_events;
+create policy "own listen events delete" on public.listen_events
+  for delete using (auth.uid() = user_id);
