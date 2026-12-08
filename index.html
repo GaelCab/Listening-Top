@@ -722,7 +722,8 @@ function updateProgress(){
  const t=playbackTime(),duration=playbackDuration();
  $('timeNow').textContent=fmtTime(t);$('timeEnd').textContent=fmtTime(duration);
  if(document.activeElement!==$('seek'))$('seek').value=duration?Math.round(t/duration*1000):0;
- syncLyrics()}
+ syncLyrics();
+ try{if('mediaSession' in navigator&&duration>0)navigator.mediaSession.setPositionState({duration,playbackRate:1,position:Math.min(t,duration)})}catch{}}
 setInterval(updateProgress,500);
 const PLAY_ICON='<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>';
 const PAUSE_ICON='<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h4v14H6zm8 0h4v14h-4z"/></svg>';
@@ -740,10 +741,13 @@ function setMediaSession(s){
  if(!('mediaSession' in navigator))return;
  try{
   navigator.mediaSession.metadata=new MediaMetadata({title:s.t,artist:s.a,artwork:s.img?[{src:s.img,sizes:'500x500',type:'image/jpeg'}]:[]});
-  navigator.mediaSession.setActionHandler('play',()=>ytPlayer?.playVideo?.());
-  navigator.mediaSession.setActionHandler('pause',()=>ytPlayer?.pauseVideo?.());
+  navigator.mediaSession.setActionHandler('play',()=>{userPaused=false;try{ytPlayer?.unMute?.()}catch{} ytPlayer?.playVideo?.()});
+  navigator.mediaSession.setActionHandler('pause',()=>{userPaused=true;ytPlayer?.pauseVideo?.()});
   navigator.mediaSession.setActionHandler('previoustrack',()=>nextSong(-1));
   navigator.mediaSession.setActionHandler('nexttrack',()=>nextSong(1));
+  navigator.mediaSession.setActionHandler('seekbackward',e=>seekTo(Math.max(0,playbackTime()-(e.seekOffset||10))));
+  navigator.mediaSession.setActionHandler('seekforward',e=>seekTo(playbackTime()+(e.seekOffset||10)));
+  navigator.mediaSession.setActionHandler('seekto',e=>{if(e.seekTime!=null)seekTo(e.seekTime)});
  }catch{}}
 function setPlayerTab(which){
  playerTab=which;
@@ -1032,12 +1036,20 @@ function togglePlayback(){
   else{userPaused=false;try{ytPlayer?.unMute?.();ytPlayer?.setVolume?.(100)}catch{} ytPlayer?.playVideo?.()}
  }catch{}}
 setInterval(()=>{
- if(!currentSong||userPaused||document.hidden)return;
+ if(!currentSong||userPaused)return;
  try{
   const state=ytPlayer?.getPlayerState?.();
   if(state===1){ytPlayer.unMute?.();ytPlayer.setVolume?.(100)}
   else if(state===2||state===5)ytPlayer.playVideo();
  }catch{}},2500);
+let wakeLock=null;
+async function keepScreenAwake(){try{if('wakeLock' in navigator&&!document.hidden)wakeLock=await navigator.wakeLock.request('screen')}catch{}}
+document.addEventListener('visibilitychange',()=>{
+ if(!currentSong||userPaused)return;
+ [400,1400,3000].forEach(ms=>setTimeout(()=>{if(currentSong&&!userPaused)try{ytPlayer?.playVideo?.()}catch{}},ms));
+ if(!document.hidden)keepScreenAwake();
+});
+document.addEventListener('click',()=>{if(currentSong&&!userPaused)keepScreenAwake()},{passive:true});
 $('togglePlay').onclick=togglePlayback;
 $('miniToggle').onclick=togglePlayback;
 $('miniNext').onclick=()=>nextSong(1);
