@@ -517,12 +517,21 @@ async function findVideo(s){
   title+' '+mainArtist,
   mainArtist+' '+title+' official music video',
   mainArtist+' '+title+' video oficial',
-  mainArtist+' '+title+' Topic'];
- const batches=await Promise.all(queries.map(async query=>{
-  try{
-   const r=await fetchJson('https://yt.chocolatemoo53.com/api/v1/search?'+new URLSearchParams({q:query,type:'video',page:'1'}),{},7000);
-   return r.ok?await r.json():[];
-  }catch{return[]}}));
+  mainArtist+' '+title+' Topic',
+  title+' - '+mainArtist,
+  '"'+title+'" '+mainArtist+' audio',
+  title+' '+mainArtist+' audio oficial'];
+ const instances=['https://yt.chocolatemoo53.com','https://inv.nadeko.net','https://invidious.privacyredirect.com','https://invidious.nerdvpn.de'];
+ const batches=[];
+ for(const instance of instances){
+  const instanceBatches=await Promise.all(queries.map(async query=>{
+   try{
+    const r=await fetchJson(instance+'/api/v1/search?'+new URLSearchParams({q:query,type:'video',page:'1'}),{},7000);
+    return r.ok?await r.json():[];
+   }catch{return[]}}));
+  batches.push(...instanceBatches);
+  if(instanceBatches.flat().some(x=>x.type==='video'&&x.videoId))break;
+ }
  const seen=new Set(),all=[];
  for(const x of batches.flat()){
   if(x.type!=='video'||!x.videoId||seen.has(x.videoId))continue;
@@ -535,10 +544,10 @@ async function findVideo(s){
    .replace(/\s*[\(\[][^\)\]]*(official|oficial|music video|video musical|video|audio|lyrics|letra|visualizer|remaster)[^\)\]]*[\)\]]/gi,'')
    .replace(/\s+-\s+(official.*|video oficial.*|audio oficial.*)$/i,'').trim();
   const split=stripped.split(/\s+-\s+/);
-  const videoTitle=split.length>1?split.slice(1).join(' - '):stripped;
-  const videoArtist=split.length>1?split[0]:String(x.author||'').replace(/\s*-\s*Topic$/i,'').replace(/VEVO$/i,'');
+  const segments=split.length>1?[split.slice(1).join(' - '),split[0],stripped]:[stripped];
+  const videoTitle=segments.sort((a,b)=>editRatio(compactSearch(cleanTitle(b)),compactSearch(title))-editRatio(compactSearch(cleanTitle(a)),compactSearch(title)))[0];
   const compactTitle=compactSearch(cleanTitle(videoTitle));
-  const compactVideoArtist=compactSearch(cleanArtist(videoArtist));
+  const compactVideoArtist=compactSearch(split.join(' '));
   const compactAuthor=compactSearch(String(x.author||'').replace(/\s*-\s*Topic$/i,'').replace(/VEVO$/i,''));
   const compactRaw=compactSearch(rawTitle);
   const exactTitle=compactTitle===wantedTitle;
