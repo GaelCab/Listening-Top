@@ -494,7 +494,9 @@ function syncLyrics(){
  else if(duration)active=Math.min(lyricsLines.length-1,Math.floor(t/duration*lyricsLines.length));
  panel.querySelectorAll('p').forEach((p,i)=>{
   const on=i===active;
-  if(on&&!p.classList.contains('on'))p.scrollIntoView({block:'center',behavior:'smooth'});
+  if(on&&!p.classList.contains('on')){
+   const box=$('lyrics');
+   box.scrollTo({top:p.offsetTop-box.clientHeight/2+p.clientHeight/2,behavior:'smooth'})}
   p.classList.toggle('on',on)})}
 function updateProgress(){
  if(!currentSong||$('player').hidden)return;
