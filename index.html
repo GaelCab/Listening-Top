@@ -717,33 +717,44 @@ function loadYouTubeApi(){
    const script=document.createElement('script');script.src='https://www.youtube.com/iframe_api';document.body.append(script)}})}
 function setDynamicColor(src){
  if(!src)return;
- const img=new Image();img.crossOrigin='anonymous';
- img.onload=()=>{
-  try{
-   const canvas=document.createElement('canvas');canvas.width=canvas.height=24;
-   const ctx=canvas.getContext('2d');ctx.drawImage(img,0,0,24,24);
-   const data=ctx.getImageData(0,0,24,24).data;
-   const buckets=new Map();
-   for(let i=0;i<data.length;i+=4){
-    const r=data[i],g=data[i+1],b=data[i+2];
-    const key=[r,g,b].map(v=>Math.round(v/32)*32).join(',');
-    const item=buckets.get(key)||{r:0,g:0,b:0,n:0};
-    item.r+=r;item.g+=g;item.b+=b;item.n++;buckets.set(key,item)}
-   const colors=[...buckets.values()].map(x=>({r:Math.round(x.r/x.n),g:Math.round(x.g/x.n),b:Math.round(x.b/x.n),n:x.n})).sort((a,b)=>b.n-a.n);
-   const picked=[];
-   for(const c of colors){
-    if(picked.every(x=>Math.hypot(c.r-x.r,c.g-x.g,c.b-x.b)>72))picked.push(c);
-    if(picked.length===3)break}
-   while(picked.length<3)picked.push(picked[picked.length-1]||{r:139,g:92,b:246});
-   const rgb=c=>`rgb(${c.r},${c.g},${c.b})`;
-   const root=document.documentElement.style;
-   root.setProperty('--cover1',rgb(picked[0]));
-   root.setProperty('--cover2',rgb(picked[1]));
-   root.setProperty('--cover3',rgb(picked[2]));
-   root.setProperty('--dynamic',rgb(picked[1]));
-   root.setProperty('--dynamic2',rgb(picked[2]));
-  }catch{}};
- img.src=src}
+ const apply=picked=>{
+  const rgb=c=>`rgb(${c.r},${c.g},${c.b})`;
+  const root=document.documentElement.style;
+  root.setProperty('--cover1',rgb(picked[0]));
+  root.setProperty('--cover2',rgb(picked[1]));
+  root.setProperty('--cover3',rgb(picked[2]));
+  root.setProperty('--dynamic',rgb(picked[1]));
+  root.setProperty('--dynamic2',rgb(picked[2]))};
+ try{const cached=JSON.parse(localStorage.getItem('ltCoverPalette:'+src)||'null');if(cached?.length===3)apply(cached)}catch{}
+ const attempts=[src,'https://images.weserv.nl/?url='+encodeURIComponent(src.replace(/^https?:\/\//,''))+'&w=96&h=96&fit=cover'];
+ const load=index=>{
+  if(index>=attempts.length)return;
+  const img=new Image();img.crossOrigin='anonymous';
+  img.onload=()=>{
+   try{
+    const size=64,canvas=document.createElement('canvas');canvas.width=canvas.height=size;
+    const ctx=canvas.getContext('2d',{willReadFrequently:true});
+    const crop=Math.min(img.naturalWidth,img.naturalHeight)*0.92;
+    ctx.drawImage(img,(img.naturalWidth-crop)/2,(img.naturalHeight-crop)/2,crop,crop,0,0,size,size);
+    const data=ctx.getImageData(0,0,size,size).data,buckets=new Map();
+    for(let i=0;i<data.length;i+=4){
+     if(data[i+3]<200)continue;
+     const r=data[i],g=data[i+1],b=data[i+2];
+     const key=[r,g,b].map(v=>Math.min(255,Math.round(v/24)*24)).join(',');
+     const item=buckets.get(key)||{r:0,g:0,b:0,n:0};
+     item.r+=r;item.g+=g;item.b+=b;item.n++;buckets.set(key,item)}
+    const colors=[...buckets.values()].map(x=>({r:Math.round(x.r/x.n),g:Math.round(x.g/x.n),b:Math.round(x.b/x.n),n:x.n})).sort((a,b)=>b.n-a.n);
+    const picked=[];
+    for(const c of colors){
+     if(picked.every(x=>Math.hypot(c.r-x.r,c.g-x.g,c.b-x.b)>58))picked.push(c);
+     if(picked.length===3)break}
+    while(picked.length<3)picked.push(picked[picked.length-1]||{r:139,g:92,b:246});
+    apply(picked);
+    try{localStorage.setItem('ltCoverPalette:'+src,JSON.stringify(picked))}catch{}
+   }catch{load(index+1)}};
+  img.onerror=()=>load(index+1);
+  img.src=attempts[index]};
+ load(0)}
 async function play(s,list){trackActivity('play',s.t+' · '+s.a);
  const token=++playToken;
  try{ytPlayer?.pauseVideo?.()}catch{}
