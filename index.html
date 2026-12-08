@@ -212,6 +212,7 @@ nav .sel{border-color:var(--accent);background:none;color:#fff}
 <div class="controls"><button type="button" id="prevSong" aria-label="Anterior"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6h2v12H6zm3.5 6 8.5 6V6z"/></svg></button><button type="button" id="togglePlay" class="pri" aria-label="Reproducir o pausar"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></button><button type="button" id="nextSong" aria-label="Siguiente"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 6h2v12h-2zM6 18l8.5-6L6 6z"/></svg></button></div>
 </section>
 <p class="m homeView" id="msg" role="status">Agrega una canción para empezar a armar tu sesión.</p>
+<section class="panel homeView" id="offlinePanel"><h2>Sin conexión</h2><p class="m">Guarda archivos de audio de tu teléfono dentro de Listening Top para escucharlos sin internet. Las canciones de YouTube no se descargan aquí.</p><div class="row"><label class="pri" for="offlineFiles" style="padding:11px 16px;border-radius:999px;cursor:pointer">Guardar canciones</label><input type="file" id="offlineFiles" accept="audio/*" multiple hidden></div><div id="offlineList"></div><audio id="offlineAudio" controls style="width:100%;margin-top:12px" hidden></audio></section>
 <nav id="nav" class="homeView"></nav><div id="view" class="homeView"></div>
 </main>
 <div id="miniPlayer" hidden><img id="miniImg" alt=""><div class="miniText"><strong id="miniTitle"></strong><br><span class="m" id="miniArtist"></span></div><button type="button" id="miniToggle" aria-label="Reproducir o pausar"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></button><button type="button" id="miniNext" aria-label="Siguiente"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 6h2v12h-2zM6 18l8.5-6L6 6z"/></svg></button><button id="miniOpen" class="miniOpen">Ver reproductor</button></div>
@@ -1053,4 +1054,37 @@ $('installApp').onclick=async()=>{
  installPrompt.prompt();await installPrompt.userChoice;
  installPrompt=null;$('installApp').hidden=true};
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+
+// Canciones sin conexión guardadas por el usuario (IndexedDB)
+const offlineDB=()=>new Promise((resolve,reject)=>{
+ const req=indexedDB.open('listening-top-offline',1);
+ req.onupgradeneeded=()=>req.result.createObjectStore('songs',{keyPath:'id',autoIncrement:true});
+ req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error)});
+async function offlineTx(mode,fn){
+ const db=await offlineDB();
+ return new Promise((resolve,reject)=>{
+  const tx=db.transaction('songs',mode),store=tx.objectStore('songs');
+  const req=fn(store);
+  tx.oncomplete=()=>resolve(req?.result);tx.onerror=()=>reject(tx.error)})}
+async function renderOffline(){
+ try{
+  const songs=await offlineTx('readonly',store=>store.getAll())||[];
+  const list=$('offlineList');list.innerHTML=songs.length?'':'<p class="m">Todavía no guardas canciones sin conexión.</p>';
+  songs.forEach(song=>{
+   const row=document.createElement('div');row.className='row';
+   row.innerHTML=`<span style="flex:1"><strong>${esc(song.name)}</strong><br><small class="m">${(song.size/1048576).toFixed(1)} MB · guardada en este dispositivo</small></span>`;
+   const playBtn=document.createElement('button');playBtn.textContent='Reproducir';
+   playBtn.onclick=()=>{
+    const audio=$('offlineAudio');
+    if(audio.dataset.url)URL.revokeObjectURL(audio.dataset.url);
+    audio.src=URL.createObjectURL(song.blob);audio.dataset.url=audio.src;audio.hidden=false;audio.play()};
+   const delBtn=document.createElement('button');delBtn.textContent='Borrar';
+   delBtn.onclick=async()=>{await offlineTx('readwrite',store=>store.delete(song.id));renderOffline()};
+   row.append(playBtn,delBtn);list.append(row)});
+ }catch{$('offlineList').innerHTML='<p class="m">Este navegador no permitió guardar canciones sin conexión.</p>'}}
+$('offlineFiles').addEventListener('change',async e=>{
+ for(const file of e.target.files)
+  await offlineTx('readwrite',store=>store.add({name:file.name.replace(/\.[^.]+$/,''),size:file.size,type:file.type,blob:file,addedAt:Date.now()}));
+ e.target.value='';renderOffline();say('Canciones guardadas sin conexión')});
+renderOffline();
 </script></body></html>
