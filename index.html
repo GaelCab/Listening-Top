@@ -570,7 +570,7 @@ document.addEventListener('DOMContentLoaded',()=>{
  $('auroraToggle').onchange=e=>{
   document.documentElement.classList.toggle('aurora-viva',e.target.checked);
   localStorage.ltAurora=e.target.checked?'on':'off'};
- const auroraMotion=localStorage.ltAuroraMotion!=='static';
+ const auroraMotion=localStorage.ltAuroraMotion?localStorage.ltAuroraMotion!=='static':!matchMedia('(prefers-reduced-motion: reduce)').matches;
  document.documentElement.classList.toggle('aurora-static',!auroraMotion);
  $('auroraMotionToggle').checked=auroraMotion;
  $('auroraMotionToggle').onchange=e=>{
@@ -729,8 +729,9 @@ function scoreSearch(s,text){
   score+=titleWords.filter(w=>qWords.has(w)).length*10;
   score-=titleWords.filter(w=>!qWords.has(w)).length*12;
   best=Math.max(best,score)}
+ const versionText=full+' '+normSearch(s.alb||'');
  for(const word of ['remix','live','en vivo','acoustic','acustico','karaoke','instrumental','sped up','slowed','cover','tribute'])
-  if(full.includes(word)&&!q.includes(word))best-=45;
+  if(versionText.includes(word)&&!q.includes(word))best-=160;
  const parenWords=(String(s.full||'').match(/[\(\[]([^\)\]]+)[\)\]]/g)||[]).join(' ');
  if(parenWords&&!normSearch(parenWords).split(' ').filter(w=>w.length>1&&q.includes(w)).length)best-=350;
  if(full.includes('feat')&&!q.includes('feat')&&!artists.includes(q))best-=5;
@@ -1200,6 +1201,7 @@ function setMediaSession(s){
   navigator.mediaSession.metadata=new MediaMetadata({title:s.t,artist:s.a,artwork:s.img?[{src:s.img,sizes:'500x500',type:'image/jpeg'}]:[]});
   navigator.mediaSession.setActionHandler('play',()=>{if(playbackBlocked||!currentVideoId)return;userPaused=false;try{ytPlayer?.unMute?.()}catch{} ytPlayer?.playVideo?.()});
   navigator.mediaSession.setActionHandler('pause',()=>{userPaused=true;ytPlayer?.pauseVideo?.()});
+  navigator.mediaSession.setActionHandler('stop',()=>{userPaused=true;setPlayIcon(false);try{ytPlayer?.pauseVideo?.()}catch{}});
   navigator.mediaSession.setActionHandler('previoustrack',()=>nextSong(-1));
   navigator.mediaSession.setActionHandler('nexttrack',()=>nextSong(1));
   navigator.mediaSession.setActionHandler('seekbackward',e=>seekTo(Math.max(0,playbackTime()-(e.seekOffset||10))));
@@ -1300,7 +1302,7 @@ async function findVideoCandidates(s){
   if(/lyric video|video con letra|\bletra\b/.test(normText(rawTitle)))score-=260;
   if(/\baudio\b/.test(normText(rawTitle)))score-=80;
   if(/cover|karaoke|tribute|reaction|reaccion|sped up|slowed|remix|nightcore/.test(normText(rawTitle)))score-=250;
-  const wrongRecording=/\b(instrumental|karaoke|backing track)\b/.test(normText(rawTitle))&&!/\b(instrumental|karaoke|backing track)\b/.test(normText(title));
+  const wrongRecording=/\b(instrumental|karaoke|backing track|remix|sped up|slowed|nightcore)\b/.test(normText(rawTitle))&&!/\b(instrumental|karaoke|backing track|remix|sped up|slowed|nightcore)\b/.test(normText(title));
   if(wrongRecording)score-=5000;
   const wantLive=/\b(live|en vivo|concierto|unplugged)\b/.test(normText(title));
   if(/live|en vivo|concert|concierto|unplugged|session|sesion/.test(normText(rawTitle)))score-=wantLive?180:450;
@@ -1583,7 +1585,7 @@ $('closePlayer').onclick=()=>{
 function rows(list){const box=document.createElement('div');
  list.forEach(s=>{const d=document.createElement('div'),liked=st.likes.some(l=>sameSong(l,s));d.className='song'+(s.id===current?' on':'');
   d.innerHTML=`<img alt="Reproducir" loading="lazy" decoding="async" tabindex="0" src="${esc(s.img)}"><div><strong>${esc(s.t)}</strong><br><span class="m">${esc(s.a)} · ${s.sec/60|0}:${String(s.sec%60).padStart(2,'0')}${s.why?(s.why.startsWith('conecta')?' · ':' · por ')+esc(s.why):''}</span></div><button type="button" aria-label="Reproducir"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></button><button class="${liked?'sel':''}" aria-label="Me gusta">♥</button><button aria-label="No me gusta">✕</button>`;
-  const img=d.querySelector('img'),[playButton,y,n]=d.querySelectorAll('button');img.onclick=()=>play(s,list);img.onkeydown=e=>{if(e.key==='Enter')play(s,list)};playButton.onclick=()=>play(s,list);
+  const img=d.querySelector('img'),[playButton,y,n]=d.querySelectorAll('button');img.onclick=()=>play(s,list);img.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();play(s,list)}};playButton.onclick=()=>play(s,list);
   y.onclick=()=>{liked?st.likes=st.likes.filter(l=>!sameSong(l,s)):like(s);render()};
   n.onclick=()=>{st.no.push(s.id);for(const k of ['likes','list','found'])st[k]=st[k].filter(x=>x.id!==s.id);render()};box.append(d)});return box}
 function renderStats(){
