@@ -177,6 +177,7 @@ function scoreSearch(s,text){
  if(wantedArtist){
   if(artist===wantedArtist)score+=80;
   else if(artist.includes(wantedArtist)||wantedArtist.includes(artist))score+=45;
+  else if(full.includes(wantedArtist))score+=35;
   else score-=35;
  }else if(q===title+' '+artist||q===artist+' '+title)score+=90;
  else if(q.includes(title)&&q.includes(artist))score+=65;
@@ -216,7 +217,7 @@ function renderSuggestions(items){
   const b=document.createElement('button');
   b.className='suggestion';b.type='button';b.setAttribute('role','option');
   const already=st.likes.some(x=>x.id===s.id);
-  b.innerHTML=`<img alt="" src="${esc(s.img||'')}"><span><strong>${esc(s.t)}</strong><br><small>${esc(s.a)}${s.alb?' · '+esc(s.alb):''} · ${Math.floor(s.sec/60)}:${String(s.sec%60).padStart(2,'0')}${already?' · Ya está en tus gustos':''}</small></span><strong>+</strong>`;
+  b.innerHTML=`<img alt="" src="${esc(s.img||'')}"><span><strong>${esc(s.full||s.t)}</strong><br><small>${esc(s.a)}${s.alb?' · '+esc(s.alb):''} · ${Math.floor(s.sec/60)}:${String(s.sec%60).padStart(2,'0')}${already?' · Ya está en tus gustos':''}</small></span><strong>+</strong>`;
   b.onmousedown=e=>e.preventDefault();
   b.onclick=()=>chooseSuggestion(s);
   box.append(b)});
