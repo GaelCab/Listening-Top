@@ -507,36 +507,76 @@ async function fetchJson(url,options={},timeout=8000){
  try{const r=await fetch(url,{...options,signal:controller.signal});return r}
  finally{clearTimeout(timer)}}
 async function findVideo(s){
- if(s.ytOriginal)return s.ytOriginal;
- const queries=[s.a+' '+s.t+' official music video',s.a+' '+s.t+' video oficial',s.a+' '+s.t+' official video',cleanArtist(s.a)+' '+cleanTitle(s.t)];
- const seen=new Set(),all=[];
- for(const query of queries){
+ if(String(s.id).startsWith('youtube:')&&s.ytOriginal)return s.ytOriginal;
+ if(s.ytExactV2)return s.ytExactV2;
+ const artists=[...new Set(String(s.artists||s.a).split(',').map(x=>x.trim()).filter(Boolean))];
+ const mainArtist=cleanArtist(artists[0]||s.a),title=cleanTitle(s.t);
+ const queries=[
+  '"'+mainArtist+'" "'+title+'"',
+  mainArtist+' - '+title,
+  title+' '+mainArtist,
+  mainArtist+' '+title+' official music video',
+  mainArtist+' '+title+' video oficial',
+  mainArtist+' '+title+' Topic'];
+ const batches=await Promise.all(queries.map(async query=>{
   try{
-   const r=await fetchJson('https://yt.chocolatemoo53.com/api/v1/search?'+new URLSearchParams({q:query,type:'video',page:'1'}));
-   if(!r.ok)continue;
-   for(const x of await r.json()){
-    if(x.type!=='video'||!x.videoId||seen.has(x.videoId))continue;
-    seen.add(x.videoId);all.push(x)}
-  }catch{}
-  if(all.length>=20)break}
+   const r=await fetchJson('https://yt.chocolatemoo53.com/api/v1/search?'+new URLSearchParams({q:query,type:'video',page:'1'}),{},7000);
+   return r.ok?await r.json():[];
+  }catch{return[]}}));
+ const seen=new Set(),all=[];
+ for(const x of batches.flat()){
+  if(x.type!=='video'||!x.videoId||seen.has(x.videoId))continue;
+  seen.add(x.videoId);all.push(x)}
+ const wantedTitle=compactSearch(title);
+ const wantedArtists=artists.map(a=>compactSearch(cleanArtist(a))).filter(Boolean);
  const scored=all.map(x=>{
-  const title=normText(x.title),author=normText(x.author);
+  const rawTitle=String(x.title||'');
+  const stripped=rawTitle
+   .replace(/\s*[\(\[][^\)\]]*(official|oficial|music video|video musical|video|audio|lyrics|letra|visualizer|remaster)[^\)\]]*[\)\]]/gi,'')
+   .replace(/\s+-\s+(official.*|video oficial.*|audio oficial.*)$/i,'').trim();
+  const split=stripped.split(/\s+-\s+/);
+  const videoTitle=split.length>1?split.slice(1).join(' - '):stripped;
+  const videoArtist=split.length>1?split[0]:String(x.author||'').replace(/\s*-\s*Topic$/i,'').replace(/VEVO$/i,'');
+  const compactTitle=compactSearch(cleanTitle(videoTitle));
+  const compactVideoArtist=compactSearch(cleanArtist(videoArtist));
+  const compactAuthor=compactSearch(String(x.author||'').replace(/\s*-\s*Topic$/i,'').replace(/VEVO$/i,''));
+  const compactRaw=compactSearch(rawTitle);
+  const exactTitle=compactTitle===wantedTitle;
+  const exactArtist=wantedArtists.some(a=>a===compactVideoArtist||a===compactAuthor||compactRaw.includes(a));
+  const titleRatio=editRatio(compactTitle,wantedTitle);
+  const titleWords=normSearch(title).split(' ').filter(w=>w.length>1);
+  const allTitleWords=titleWords.every(w=>normSearch(videoTitle).split(' ').includes(w));
   let score=0;
-  if(title.includes(normText(cleanTitle(s.t))))score+=6;
-  if(title.includes(normText(cleanArtist(s.a)))||author.includes(normText(cleanArtist(s.a))))score+=5;
-  if(/official music video|video musical oficial/.test(title))score+=10;
-  else if(/video oficial|official video/.test(title))score+=8;
-  else if(/music video|video musical/.test(title))score+=6;
-  else if(/official|oficial/.test(title))score+=3;
-  if(/vevo/.test(author))score+=4;
-  if(author===normText(cleanArtist(s.a)))score+=3;
-  if(/lyric video|video con letra|letra/.test(title))score-=5;
-  if(/\baudio\b/.test(title))score-=3;
-  if(/cover|karaoke|tribute|reaction|reaccion|sped up|slowed|remix/.test(title))score-=10;
-  if(/live|en vivo|concert|concierto|unplugged|session|sesion/.test(title))score-=7;
-  if(x.lengthSeconds&&s.sec)score-=Math.min(6,Math.abs(x.lengthSeconds-s.sec)/25);
-  return {...x,score}}).sort((x,y)=>y.score-x.score);
- if(scored[0]?.score>=4){s.ytOriginal=scored[0].videoId;return s.ytOriginal}
+  if(exactTitle&&exactArtist)score+=3000;
+  else if(exactTitle)score+=1200;
+  else if(exactArtist&&titleRatio>=.88)score+=900;
+  else if(exactArtist&&allTitleWords)score+=650;
+  else if(exactArtist)score+=250;
+  score+=titleRatio*180;
+  if(/official music video|video musical oficial/.test(normText(rawTitle)))score+=45;
+  else if(/video oficial|official video/.test(normText(rawTitle)))score+=38;
+  else if(/music video|video musical/.test(normText(rawTitle)))score+=28;
+  else if(/official|oficial/.test(normText(rawTitle)))score+=14;
+  if(/vevo/.test(normText(x.author)))score+=12;
+  if(/lyric video|video con letra|\bletra\b/.test(normText(rawTitle)))score-=35;
+  if(/\baudio\b/.test(normText(rawTitle)))score-=12;
+  if(/cover|karaoke|tribute|reaction|reaccion|sped up|slowed|remix|nightcore/.test(normText(rawTitle)))score-=250;
+  if(/live|en vivo|concert|concierto|unplugged|session|sesion/.test(normText(rawTitle)))score-=180;
+  if(x.lengthSeconds&&s.sec){
+   const diff=Math.abs(x.lengthSeconds-s.sec);
+   if(diff<=2)score+=90;
+   else if(diff<=5)score+=60;
+   else if(diff<=12)score+=25;
+   else if(diff>45)score-=260;
+   else if(diff>25)score-=120;
+  }
+  return {...x,score,exactTitle,exactArtist,titleRatio,allTitleWords}}).sort((a,b)=>b.score-a.score);
+ const best=scored[0];
+ const acceptable=best&&(
+  (best.exactTitle&&best.exactArtist)||
+  (best.exactArtist&&best.titleRatio>=.88)||
+  (best.exactTitle&&best.score>=1200));
+ if(acceptable){s.ytExactV2=best.videoId;s.ytTitle=best.title;return s.ytExactV2}
  return ''}
 function loadYouTubeApi(){
  return new Promise(resolve=>{
@@ -556,9 +596,9 @@ async function play(s,list){
  $('player').scrollIntoView({behavior:'smooth',block:'start'});
  const videoId=await findVideo(s);if(currentSong!==s)return;
  if(!videoId){
-  $('playerStatus').innerHTML='No encontré una versión completa para reproducir aquí. <a href="https://www.youtube.com/results?search_query='+encodeURIComponent(s.a+' '+s.t)+'" target="_blank" rel="noopener">Buscar en YouTube</a>';
+  $('playerStatus').innerHTML='No encontré el video exacto de esta canción, así que no reproduje uno diferente. <a href="https://www.youtube.com/results?search_query='+encodeURIComponent(s.a+' '+s.t)+'" target="_blank" rel="noopener">Buscar en YouTube</a>';
   loadLyrics(s,'');return}
- $('playerStatus').innerHTML='Canción completa desde YouTube. <a href="https://www.youtube.com/watch?v='+esc(videoId)+'" target="_blank" rel="noopener">Abrir en YouTube</a>';
+ $('playerStatus').innerHTML='Video exacto: '+esc(s.ytTitle||s.t)+' · <a href="https://www.youtube.com/watch?v='+esc(videoId)+'" target="_blank" rel="noopener">Abrir en YouTube</a>';
  loadLyrics(s,videoId);
  await loadYouTubeApi();if(currentSong!==s)return;
  if(ytPlayer?.loadVideoById)ytPlayer.loadVideoById(videoId);
