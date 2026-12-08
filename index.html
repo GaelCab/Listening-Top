@@ -384,7 +384,7 @@ async function artistSearch(text){
   const q=compactSearch(text);
   const ranked=artists.map(a=>({a,score:(compactSearch(a.name)===q?1000:compactSearch(a.name).startsWith(q)?650:editRatio(compactSearch(a.name),q)*500)+Math.min(120,Math.log10((a.nb_fan||1)+1)*18)})).sort((x,y)=>y.score-x.score);
   const best=ranked[0];
-  if(!best||best.score<620)return null;
+  if(!best||best.score<470||(compactSearch(best.a.name)!==q&&!compactSearch(best.a.name).startsWith(q)&&editRatio(compactSearch(best.a.name),q)<0.68))return null;
   const top=(await dz('artist/'+best.a.id+'/top',{limit:25})).data||[];
   const songs=top.map(song).map(x=>({...x,source:'Deezer',sources:['Deezer']})).sort((a,b)=>(b.pop||0)-(a.pop||0)).slice(0,8);
   return songs.length?{artist:best.a,songs}:null;
@@ -393,7 +393,13 @@ async function searchSongs(text,limit=8){
  const clean=text.trim(),cacheKey=normSearch(clean)+'|'+limit;
  if(searchCache.has(cacheKey))return searchCache.get(cacheKey);
  const parts=clean.split(/\s+-\s+/).filter(Boolean);
- const queries=[clean.replace(/ - /g,' '),'"'+clean.replace(/ - /g,' ')+'"','track:"'+clean.replace(/ - /g,' ')+'"'];
+ const baseQuery=clean.replace(/ - /g,' ');
+ const typoVariants=[...new Set([
+  baseQuery.replace(/(.)\1+/g,'$1'),
+  baseQuery.replace(/ph/gi,'f').replace(/ll/gi,'y').replace(/qu/gi,'k'),
+  baseQuery.normalize('NFD').replace(/[\u0300-\u036f]/g,'')
+ ])].filter(x=>x&&x!==baseQuery);
+ const queries=[baseQuery,'"'+baseQuery+'"','track:"'+baseQuery+'"',...typoVariants];
  if(parts.length>1){
   queries.push('artist:"'+parts[0]+'" track:"'+parts.slice(1).join(' - ')+'"');
   queries.push('artist:"'+parts[parts.length-1]+'" track:"'+parts.slice(0,-1).join(' - ')+'"')}
