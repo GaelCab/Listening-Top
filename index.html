@@ -518,7 +518,7 @@ html.module-hide-status #playerStatus{display:none}
 // Nunca pegues un client secret. En Spotify registra como Redirect URI la URL
 // exacta de esta página; en Google registra su origen como JavaScript origin.
 const SPOTIFY_ID='7cc6a5c31c4041479d5b1480f75dd7d2';
-const GOOGLE_ID='';
+const GOOGLE_ID='997071359190-nkrb8iqofe1nc1hop71hb5edkdnifvne.apps.googleusercontent.com';
 const SUPABASE_URL='https://dhrwzeltvujakpqfrlrt.supabase.co';
 const SUPABASE_ANON_KEY='sb_publishable_xTf2xwDq3YlPXJMn6Uqk9w_63weW5pm';
 const $=id=>document.getElementById(id),say=t=>$('msg').textContent=t,REDIRECT=location.origin+location.pathname;
@@ -533,10 +533,15 @@ function applyTheme(theme){
 document.addEventListener('DOMContentLoaded',()=>{
  applyTheme(document.documentElement.dataset.theme||'dark');
  const setMenu=open=>{
-  $('sideMenu').classList.toggle('open',open);
-  $('sideMenu').setAttribute('aria-hidden',String(!open));
+  const menu=$('sideMenu');
+  menu.classList.toggle('open',open);
+  menu.setAttribute('aria-hidden',String(!open));
+  if('inert' in menu)menu.inert=!open;
   $('menuOverlay').hidden=!open;
-  $('openMenu').setAttribute('aria-expanded',String(open))};
+  $('openMenu').setAttribute('aria-expanded',String(open));
+  if(open)$('closeMenu').focus();
+  else if(document.activeElement&&menu.contains(document.activeElement))$('openMenu').focus()};
+ setMenu(false);
  $('openMenu').onclick=()=>setMenu(true);
  $('closeMenu').onclick=()=>setMenu(false);
  $('menuOverlay').onclick=()=>setMenu(false);
@@ -1707,7 +1712,7 @@ async function refreshAccount(){
  else accountSay('Sin iniciar sesión puedes seguir usando Listening Top.')}
 async function initAccount(){
  $('ca').onclick=()=>say('Apple Music se conectará con MusicKit cuando configuremos Apple Developer.');
- $('csc').onclick=()=>say('SoundCloud se conectará cuando registremos la app de SoundCloud.');
+ $('csc').onclick=()=>say('SoundCloud todavía no se puede conectar: registrar una app ahí exige una cuenta Artist Pro activa y no tenemos Client ID. Mientras tanto puedes usar el modo sin iniciar sesión.');
  if(!SUPABASE_URL||!SUPABASE_ANON_KEY||!window.supabase){refreshAccount();return}
  supabaseClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
  $('sendMagicLink').onclick=async()=>{
