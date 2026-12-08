@@ -162,8 +162,44 @@ function dz(path,params={}){return new Promise(done=>{
  const end=r=>{clearTimeout(timer);window[f]=()=>{};s.remove();done(r)},timer=setTimeout(()=>end({}),8000);
  window[f]=end;s.onerror=()=>end({});
  s.src='https://api.deezer.com/'+path+'?'+new URLSearchParams({...params,output:'jsonp',callback:f});document.body.append(s)})}
-const song=r=>({id:r.id,t:r.title_short||r.title,a:r.artist.name,aid:r.artist.id,img:r.album?.cover_medium,preview:r.preview,sec:r.duration,pop:r.rank});
-async function find(text){return (await dz('search',{q:text.replace(/ - /g,' '),limit:1})).data?.map(song)[0]}
+const song=r=>({id:r.id,t:r.title_short||r.title,full:r.title,a:r.artist.name,aid:r.artist.id,alb:r.album?.title||'',img:r.album?.cover_medium,preview:r.preview,sec:r.duration,pop:r.rank});
+const normSearch=t=>(t||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim();
+function scoreSearch(s,text){
+ const q=normSearch(text),title=normSearch(s.t),full=normSearch(s.full||s.t),artist=normSearch(s.a);
+ const parts=text.split(/\s+-\s+/).map(normSearch).filter(Boolean);
+ const wantedTitle=parts.length>1?parts[parts.length-1]:q;
+ const wantedArtist=parts.length>1?parts.slice(0,-1).join(' '):'';
+ let score=0;
+ if(title===wantedTitle)score+=120;
+ else if(full===wantedTitle)score+=105;
+ else if(title.startsWith(wantedTitle))score+=65;
+ else if(title.includes(wantedTitle))score+=40;
+ if(wantedArtist){
+  if(artist===wantedArtist)score+=80;
+  else if(artist.includes(wantedArtist)||wantedArtist.includes(artist))score+=45;
+  else score-=35;
+ }else if(q===title+' '+artist||q===artist+' '+title)score+=90;
+ else if(q.includes(title)&&q.includes(artist))score+=65;
+ const qWords=new Set(q.split(' ').filter(w=>w.length>1));
+ const titleWords=title.split(' ').filter(Boolean);
+ score+=titleWords.filter(w=>qWords.has(w)).length*12;
+ score-=titleWords.filter(w=>!qWords.has(w)).length*7;
+ for(const word of ['remix','live','en vivo','acoustic','acustico','karaoke','instrumental','sped up','slowed','cover'])
+  if(full.includes(word)&&!q.includes(word))score-=28;
+ if(full.includes('feat')&&!q.includes('feat'))score-=8;
+ score+=Math.min(18,Math.log10((s.pop||1)+1)*2.5);
+ return score}
+async function searchSongs(text,limit=8){
+ const results=(await dz('search',{q:text.replace(/ - /g,' '),limit:25})).data?.map(song)||[];
+ const seen=new Set();
+ return results
+  .map(s=>({...s,searchScore:scoreSearch(s,text)}))
+  .sort((a,b)=>b.searchScore-a.searchScore)
+  .filter(s=>{
+   const key=normSearch(s.t)+'|'+normSearch(s.a)+'|'+s.sec;
+   return !seen.has(key)&&seen.add(key)})
+  .slice(0,limit)}
+async function find(text){return (await searchSongs(text,1))[0]}
 let suggestionTimer,suggestionToken=0,suggestionItems=[],suggestionIndex=-1;
 function closeSuggestions(){
  $('suggestions').hidden=true;$('suggestions').innerHTML='';
@@ -180,7 +216,7 @@ function renderSuggestions(items){
   const b=document.createElement('button');
   b.className='suggestion';b.type='button';b.setAttribute('role','option');
   const already=st.likes.some(x=>x.id===s.id);
-  b.innerHTML=`<img alt="" src="${esc(s.img||'')}"><span><strong>${esc(s.t)}</strong><br><small>${esc(s.a)} · ${Math.floor(s.sec/60)}:${String(s.sec%60).padStart(2,'0')}${already?' · Ya está en tus gustos':''}</small></span><strong>+</strong>`;
+  b.innerHTML=`<img alt="" src="${esc(s.img||'')}"><span><strong>${esc(s.t)}</strong><br><small>${esc(s.a)}${s.alb?' · '+esc(s.alb):''} · ${Math.floor(s.sec/60)}:${String(s.sec%60).padStart(2,'0')}${already?' · Ya está en tus gustos':''}</small></span><strong>+</strong>`;
   b.onmousedown=e=>e.preventDefault();
   b.onclick=()=>chooseSuggestion(s);
   box.append(b)});
@@ -189,12 +225,9 @@ async function updateSuggestions(){
  const text=$('searchQ').value.trim(),token=++suggestionToken;
  if(text.length<2||/^https?:/i.test(text)){closeSuggestions();return}
  try{
-  const results=(await dz('search',{q:text.replace(/ - /g,' '),limit:8})).data?.map(song)||[];
+  const results=await searchSongs(text,8);
   if(token!==suggestionToken||$('searchQ').value.trim()!==text)return;
-  const seen=new Set();
-  renderSuggestions(results.filter(s=>{
-   const key=(s.t+'|'+s.a+'|'+s.sec).toLowerCase();
-   return !seen.has(key)&&seen.add(key)}));
+  renderSuggestions(results);
  }catch{if(token===suggestionToken)closeSuggestions()}}
 $('searchQ').addEventListener('input',()=>{
  clearTimeout(suggestionTimer);
