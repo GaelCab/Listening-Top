@@ -115,6 +115,7 @@ nav .sel{border-color:var(--accent);background:none;color:#fff}
 .lyrics p.on{color:var(--text);font-weight:700}
 #miniPlayer{position:fixed;left:12px;right:12px;bottom:12px;z-index:20;max-width:760px;margin:auto;display:flex;align-items:center;gap:10px;background:var(--dropdown);backdrop-filter:blur(18px);border:1px solid var(--line);border-radius:14px;padding:10px 12px;box-shadow:0 12px 36px #000a}
 #miniPlayer[hidden]{display:none}
+#miniPlayer.mini-behind-player{display:none!important}
 #miniPlayer img{width:42px;height:42px;border-radius:8px;object-fit:cover}
 #miniPlayer .miniText{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #miniPlayer button{border-radius:999px;padding:8px 12px}
@@ -1618,6 +1619,8 @@ $('miniToggle').onclick=togglePlayback;
 $('miniNext').onclick=()=>nextSong(1);
 document.querySelector('#miniPlayer .miniText').onclick=()=>$('miniOpen').click();
 $('miniOpen').onclick=()=>$('player').scrollIntoView({behavior:'smooth',block:'start'});
+const playerVisibilityObserver=new IntersectionObserver(entries=>{entries.forEach(entry=>{$('miniPlayer').classList.toggle('mini-behind-player',entry.isIntersecting)})},{threshold:0.08});
+playerVisibilityObserver.observe($('player'));
 $('seek').max=1000;
 $('seek').oninput=()=>{const duration=playbackDuration();if(duration)seekTo(duration*$('seek').value/1000)};
 $('closePlayer').onclick=()=>{
@@ -1690,22 +1693,24 @@ function wrappedMarkSource(song,source){
  q.push({key,t:song.t,a:song.a,genre:rec.genre||'',seconds:0,source,at:new Date().toISOString()});
  saveListenQueue(q.slice(-500));
  if(!rec.genre)fetchSongGenre(song,key)}
-let listenSongId=null,listenLastTime=0,listenAccum=0,listenCountedPlay=false;
+let listenSongId=null,listenSongRef=null,listenLastTime=0,listenAccum=0,listenCountedPlay=false;
 function wrappedFlush(){
- if(listenAccum>=3&&currentSong)recordListen(currentSong,listenAccum,'listening_top');
+ const target=listenSongRef||currentSong;
+ if(listenAccum>=3&&target)recordListen(target,listenAccum,'listening_top');
  listenAccum=0}
 function wrappedTick(){
  if(!wrappedConsentOn()){listenLastTime=0;return}
  if(!currentSong||playbackBlocked||!currentVideoId){listenLastTime=0;return}
  let state=-1;try{state=ytPlayer?.getPlayerState?.()}catch{}
  const t=playbackTime();
- if(listenSongId!==currentSong.id){wrappedFlush();listenSongId=currentSong.id;listenLastTime=t;listenAccum=0;listenCountedPlay=false}
+ if(listenSongId!==currentSong.id){wrappedFlush();listenSongId=currentSong.id;listenSongRef=currentSong;listenLastTime=t;listenAccum=0;listenCountedPlay=false}
  if(state===1){
   if(!listenCountedPlay){listenCountedPlay=true;countListenPlay(currentSong)}
   const delta=t-listenLastTime;
   if(delta>0&&delta<=1.5)listenAccum+=delta;
   if(listenAccum>=20)wrappedFlush()}
  listenLastTime=t}
+setInterval(()=>{try{wrappedTick()}catch{}},500);
 let offlineListenName=null,offlineLastTime=0,offlineAccum=0;
 function flushOfflineListen(){
  if(offlineAccum>=3&&offlineListenName)recordListen({t:offlineListenName,a:'Sin conexión',artists:''},offlineAccum,'sin_conexion');
