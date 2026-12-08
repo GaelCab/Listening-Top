@@ -889,8 +889,8 @@ async function fetchJson(url,options={},timeout=8000){
  finally{clearTimeout(timer)}}
 async function findVideoCandidates(s){
  if(String(s.id).startsWith('youtube:')&&s.ytOriginal)return [{videoId:s.ytOriginal,title:s.t}];
- if(Array.isArray(s.ytCandidatesV8)&&s.ytCandidatesV8.length)return s.ytCandidatesV8;
- const artists=[...new Set(String(s.artists||s.a).split(',').map(x=>x.trim()).filter(Boolean))];
+ if(Array.isArray(s.ytCandidatesV9)&&s.ytCandidatesV9.length)return s.ytCandidatesV9;
+ const artists=[...new Set(String(s.artists||s.a).split(/,|&|\bfeat\.?\b|\bft\.?\b|\bcon\b/i).map(x=>x.trim()).filter(Boolean))];
  const mainArtist=cleanArtist(artists[0]||s.a),title=cleanTitle(s.t);
  const aliasArtist=mainArtist.replace(/\d+$/,'').trim();
  const plainTitle=title.replace(/[-_]+/g,' ');
@@ -906,19 +906,24 @@ async function findVideoCandidates(s){
   mainArtist+' '+title+' Topic',
   s.alb?mainArtist+' '+title+' '+s.alb:'',
   s.alb?aliasArtist+' '+plainTitle+' '+s.alb:''].filter(Boolean))];
- const instances=['https://yt.chocolatemoo53.com','https://inv.nadeko.net','https://invidious.privacyredirect.com','https://invidious.nerdvpn.de'];
- const batches=[];
- const searchInstance=async instance=>Promise.all(queries.slice(0,9).map(async query=>{
+ const instances=['https://yt.chocolatemoo53.com','https://inv.nadeko.net','https://invidious.privacyredirect.com','https://invidious.nerdvpn.de','https://invidious.jing.rocks','https://inv.us.projectsegfau.lt'];
+ const piped=['https://pipedapi.kavin.rocks','https://pipedapi.adminforge.de','https://api.piped.yt'];
+ const searchInstance=async instance=>Promise.all(queries.map(async query=>{
   try{
-   const r=await fetchJson(instance+'/api/v1/search?'+new URLSearchParams({q:query,type:'video',page:'1'}),{},4500);
+   const r=await fetchJson(instance+'/api/v1/search?'+new URLSearchParams({q:query,type:'video',page:'1'}),{},6000);
    return r.ok?await r.json():[];
   }catch{return[]}}));
- const first=await Promise.all(instances.slice(0,2).map(searchInstance));
- batches.push(...first.flat());
- if(!batches.flat().some(x=>x.type==='video'&&x.videoId)){
-  const rest=await Promise.all(instances.slice(2).map(searchInstance));
-  batches.push(...rest.flat());
- }
+ const searchPiped=async instance=>Promise.all(queries.slice(0,6).map(async query=>{
+  try{
+   const r=await fetchJson(instance+'/search?'+new URLSearchParams({q:query,filter:'videos'}),{},6000);
+   if(!r.ok)return[];
+   const data=await r.json();
+   return (data.items||[]).map(x=>({type:'video',videoId:String(x.url||'').split('v=')[1]||'',title:x.title,author:x.uploaderName,authorVerified:x.uploaderVerified,lengthSeconds:x.duration})).filter(x=>x.videoId);
+  }catch{return[]}}));
+ const batches=(await Promise.all([
+  ...instances.map(searchInstance),
+  ...piped.map(searchPiped)
+ ])).flat();
  const seen=new Set(),all=[];
  for(const x of batches.flat()){
   if(x.type!=='video'||!x.videoId||seen.has(x.videoId))continue;
@@ -977,7 +982,7 @@ async function findVideoCandidates(s){
   }
   return {...x,score,exactTitle,exactArtist,titleRatio,allTitleWords}}).sort((a,b)=>b.score-a.score);
  const candidates=scored.filter(x=>x.exactArtist&&(x.exactTitle||x.titleRatio>=.88||x.allTitleWords)).slice(0,4).map(x=>({videoId:x.videoId,title:x.title}));
- if(candidates.length){s.ytCandidatesV8=candidates;s.ytExactV5=candidates[0].videoId;s.ytTitle=candidates[0].title;return candidates}
+ if(candidates.length){s.ytCandidatesV9=candidates;s.ytExactV5=candidates[0].videoId;s.ytTitle=candidates[0].title;return candidates}
  return []}
 async function findVideo(s){const c=await findVideoCandidates(s);return c[0]?.videoId||''}
 function loadYouTubeApi(){
