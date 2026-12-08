@@ -423,6 +423,7 @@ html.module-hide-status #playerStatus{display:none}
 <nav>
 <button type="button" data-menu="home">Inicio</button>
 <button type="button" data-menu="account">Mi cuenta</button>
+<button type="button" data-menu="stats">Estadísticas</button>
 <button type="button" data-menu="offline">Sin conexión</button>
 <button type="button" data-menu="settings">Configuración</button>
 </nav>
@@ -430,7 +431,7 @@ html.module-hide-status #playerStatus{display:none}
 </aside>
 <section class="panel" id="settingsPanel" aria-labelledby="settingsTitle" hidden>
 <h2 id="settingsTitle">Ajustes</h2>
-<p class="m">Tema, fondo, actividad e instalación.</p>
+<p class="m">Tema, fondo e instalación.</p>
 <div class="themeOptions" role="group" aria-label="Tema de la interfaz">
 <button type="button" id="themeLight"><strong>Modo claro</strong><br><span class="m">Fondo blanco y acento cian</span></button>
 <button type="button" id="themeDark"><strong>Modo oscuro</strong><br><span class="m">Fondo oscuro, morado y rosa</span></button>
@@ -467,11 +468,6 @@ html.module-hide-status #playerStatus{display:none}
 <label>Medios <input type="range" id="eqMid" min="-12" max="12" step="1" value="0"><output id="eqMidVal">0 dB</output></label>
 <label>Agudos <input type="range" id="eqTreble" min="-12" max="12" step="1" value="0"><output id="eqTrebleVal">0 dB</output></label>
 </div>
-<h3>Actividad en este dispositivo</h3>
-<p class="m">Solo se guarda en este dispositivo.</p>
-<div id="activitySummary" class="m"></div>
-<ul id="activityList" class="m"></ul>
-<button type="button" id="clearActivity">Borrar actividad local</button>
 <button type="button" id="installApp" hidden>Instalar Listening Top como app</button>
 <p class="m" id="installHint">En Android también puedes usar el menú del navegador y tocar “Instalar app” o “Añadir a pantalla principal”.</p>
 </section>
@@ -510,6 +506,7 @@ html.module-hide-status #playerStatus{display:none}
 <div class="controls"><button type="button" id="prevSong" aria-label="Anterior"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6h2v12H6zm3.5 6 8.5 6V6z"/></svg></button><button type="button" id="togglePlay" class="pri" aria-label="Reproducir o pausar"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></button><button type="button" id="nextSong" aria-label="Siguiente"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 6h2v12h-2zM6 18l8.5-6L6 6z"/></svg></button></div>
 </section>
 <p class="m homeView" id="msg" role="status">Agrega una canción para empezar a armar tu sesión.</p>
+<section class="panel" id="statsPanel" hidden aria-labelledby="statsTitle"><h2 id="statsTitle">Estadísticas</h2><p class="m">Tus gustos y tu actividad en este dispositivo, fuera de la página principal.</p><div id="tasteStats"></div><h3>Actividad en este dispositivo</h3><p class="m">Solo se guarda en este dispositivo.</p><div id="activitySummary" class="m"></div><ul id="activityList" class="m"></ul><button type="button" id="clearActivity">Borrar actividad local</button></section>
 <section class="panel" id="offlinePanel" hidden><h2>Sin conexión</h2><p class="m">Guarda archivos de audio de tu teléfono para escucharlos sin internet. El video se reproduce desde YouTube y no se descarga.</p><div class="row"><label class="pri" for="offlineFiles" style="padding:11px 16px;border-radius:999px;cursor:pointer">Guardar canciones</label><input type="file" id="offlineFiles" accept="audio/*" multiple hidden></div><div id="offlineList"></div><audio id="offlineAudio" controls style="width:100%;margin-top:12px" hidden></audio></section>
 <nav id="nav" class="homeView"></nav><div id="view" class="homeView"></div>
 </main>
@@ -551,6 +548,8 @@ document.addEventListener('DOMContentLoaded',()=>{
   $('accountPanel').hidden=view!=='account';
   $('connectPanel').hidden=view!=='account';
   $('offlinePanel').hidden=view!=='offline';
+  $('statsPanel').hidden=view!=='stats';
+  if(view==='stats'&&typeof renderStats==='function')renderStats();
   if(view!=='home')$('player').hidden=true;
   else if(currentSong)$('player').hidden=false;
   window.scrollTo({top:0,behavior:'smooth'})};
@@ -1555,13 +1554,23 @@ function rows(list){const box=document.createElement('div');
   const img=d.querySelector('img'),[playButton,y,n]=d.querySelectorAll('button');img.onclick=()=>play(s,list);img.onkeydown=e=>{if(e.key==='Enter')play(s,list)};playButton.onclick=()=>play(s,list);
   y.onclick=()=>{liked?st.likes=st.likes.filter(l=>!sameSong(l,s)):like(s);render()};
   n.onclick=()=>{st.no.push(s.id);for(const k of ['likes','list','found'])st[k]=st[k].filter(x=>x.id!==s.id);render()};box.append(d)});return box}
+function renderStats(){
+ const box=$('tasteStats');if(!box)return;
+ const t=taste();
+ if(!st.likes.length){box.innerHTML='<p class="m">Agrega canciones en Inicio para ver tus estadísticas.</p>';return}
+ const mins=st.likes.reduce((n,s)=>n+s.sec,0)/st.likes.length/60;
+ const totalMins=Math.round(st.likes.reduce((n,s)=>n+s.sec,0)/60);
+ box.innerHTML='<h3>Tus gustos</h3>'+t.slice(0,6).map(x=>{const p=Math.round(x.n/st.likes.length*100);return `<p>${esc(x.name)} <span class="m">${p}%</span></p><div class="meter"><i style="width:${p}%"></i></div>`}).join('')
+  +`<div class="row"><span class="chip">${st.likes.length} canciones</span><span class="chip">${t.length} artistas</span><span class="chip">${totalMins} min en tus gustos</span><span class="chip">canciones de ${mins.toFixed(1)} min en promedio</span></div>`;
+ if(typeof renderActivity==='function')renderActivity()}
 function render(){
  $('emptyState').hidden=Boolean(st.likes.length||st.list.length);
  $('tasteCount').textContent=st.likes.length?'· '+st.likes.length+' canciones':'';
  $('tasteList').innerHTML=st.likes.length?'':'<p class="m">Todavía no agregas canciones.</p>';
  if(st.likes.length)$('tasteList').append(rows(st.likes));
  try{localStorage.lt=JSON.stringify(st)}catch{} queueCloudSave();
- $('nav').innerHTML='';['Playlist','Explorar','Mis gustos'].forEach(n=>{const b=document.createElement('button');b.textContent=n;b.className=n===tab?'sel':'';b.onclick=()=>{tab=n;render()};$('nav').append(b)});
+ if(!$('statsPanel').hidden)renderStats();
+ $('nav').innerHTML='';['Playlist','Explorar'].forEach(n=>{const b=document.createElement('button');b.textContent=n;b.className=n===tab?'sel':'';b.onclick=()=>{tab=n;render()};$('nav').append(b)});
  const v=$('view');v.innerHTML='';
  if(tab==='Playlist'){
   if(st.list.length){
@@ -1579,9 +1588,7 @@ function render(){
    controls.append(playAll,restart,exportList,remove);v.append(controls,rows(st.list));
   }else v.append('Tu playlist aparecerá aquí.')}
  else if(tab==='Explorar'){const b=document.createElement('button');b.textContent='Descubrir artistas nuevos';b.className='pri';b.onclick=()=>run(true);v.append(b,rows(st.found))}
- else{const t=taste();v.innerHTML=t.slice(0,6).map(x=>{const p=Math.round(x.n/st.likes.length*100);return `<p>${esc(x.name)} <span class="m">${p}%</span></p><div class="meter"><i style="width:${p}%"></i></div>`}).join('');
-  if(t.length){const mins=st.likes.reduce((n,s)=>n+s.sec,0)/st.likes.length/60;v.insertAdjacentHTML('beforeend',`<div class="row"><span class="chip">${t.length} artistas</span><span class="chip">canciones de ${mins.toFixed(1)} min en promedio</span></div>`)}
-  v.append(rows(st.likes))}}
+ else{tab='Playlist';render()}}
 $('add').onclick=add;$('q').onkeydown=e=>{if(e.key==='Enter')add()};$('importBulk').onclick=importBulk;
 $('importFile').addEventListener('change',async e=>{
  const file=e.target.files[0];e.target.value='';if(!file)return;
