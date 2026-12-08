@@ -305,6 +305,8 @@ h1{font-size:clamp(1.9rem,8vw,3.2rem)}
 #sideMenu nav{justify-content:stretch;grid-template-columns:1fr}
 body:has(#sideMenu.open) #miniPlayer{display:none}
 label.row{flex-wrap:nowrap}label.row span{flex:1;min-width:0}label.row input[type=checkbox]{padding:0;backdrop-filter:none;-webkit-backdrop-filter:none}
+
+#clearSearch{flex:none;width:36px;height:36px;min-height:36px;border-radius:50%;padding:0;font-size:1.2rem;line-height:1}
 </style></head><body><main>
 <div class="topbar"><button type="button" id="openMenu" aria-label="Abrir menú" aria-expanded="false" aria-controls="sideMenu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v2H4zm0 5h16v2H4zm0 5h16v2H4z"/></svg></button><div><h1>Tu música,<br><em>a tu medida.</em></h1><p class="m">Mezcla y reordena canciones según tus gustos hasta llenar el tiempo que elijas.</p></div></div>
 <div id="menuOverlay" hidden></div>
@@ -339,7 +341,7 @@ label.row{flex-wrap:nowrap}label.row span{flex:1;min-width:0}label.row input[typ
 <section class="panel homeView" aria-labelledby="noLoginTitle">
 <h2 id="noLoginTitle">Crea tu sesión</h2>
 <p class="m">Agrega canciones y analizamos su estilo y similitud para armar tu playlist.</p>
-<div class="searchBox"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M15.5 14h-.79l-.28-.27a6.5 6.5 0 1 0-.7.7l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0A4.5 4.5 0 1 1 14 9.5 4.5 4.5 0 0 1 9.5 14z"/></svg><div class="searchWrap"><input type="text" id="searchQ" aria-label="Buscar canción" placeholder="Escribe una canción, artista o pega un enlace" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="suggestions"><div id="suggestions" role="listbox" hidden></div></div></div>
+<div class="searchBox"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M15.5 14h-.79l-.28-.27a6.5 6.5 0 1 0-.7.7l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0A4.5 4.5 0 1 1 14 9.5 4.5 4.5 0 0 1 9.5 14z"/></svg><div class="searchWrap"><input type="text" id="searchQ" aria-label="Buscar canción" placeholder="Escribe una canción, artista o pega un enlace" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="suggestions"><div id="suggestions" role="listbox" hidden></div></div><button type="button" id="clearSearch" aria-label="Limpiar búsqueda" hidden>×</button></div>
 <div class="row linkRow"><input type="text" id="q" aria-label="Pegar link de canción" placeholder="O pega un link de Spotify, YouTube o SoundCloud"><button id="add">Añadir link</button></div>
 <details class="bulkBox"><summary>Pegar varias canciones o links</summary>
 <textarea id="bulk" aria-label="Varias canciones o enlaces" placeholder="Una por línea:&#10;Zoé - Vía Láctea&#10;https://open.spotify.com/track/...&#10;https://music.youtube.com/watch?v=..."></textarea>
@@ -646,6 +648,19 @@ function renderSuggestions(items,artist=null){
   b.onclick=()=>chooseSuggestion(s);
   box.append(b)});
  box.hidden=false;$('searchQ').setAttribute('aria-expanded','true')}
+
+function showRecentSearches(){
+ let recent=[];try{recent=JSON.parse(localStorage.ltRecentSearches||'[]')}catch{}
+ if(!recent.length)return;
+ const box=$('suggestions');box.innerHTML='<div class="m" style="padding:8px 10px">Recientes</div>';
+ recent.forEach(text=>{
+  const b=document.createElement('button');b.type='button';b.className='suggestion';
+  b.innerHTML='<span><strong>'+esc(text)+'</strong></span>';
+  b.onmousedown=e=>e.preventDefault();
+  b.onclick=()=>{$('searchQ').value=text.replace(' · ',' ');$('clearSearch').hidden=false;updateSuggestions()};
+  box.append(b)});
+ box.hidden=false;$('searchQ').setAttribute('aria-expanded','true')}
+$('clearSearch').onclick=()=>{$('searchQ').value='';$('clearSearch').hidden=true;closeSuggestions();$('searchQ').focus();showRecentSearches()};
 async function updateSuggestions(){
  const text=$('searchQ').value.trim(),token=++suggestionToken;
  if(text.length<2||/^https?:/i.test(text)){closeSuggestions();return}
@@ -657,11 +672,12 @@ async function updateSuggestions(){
   if(token!==suggestionToken||$('searchQ').value.trim()!==text)return;
   renderSuggestions(results);
  }catch{if(token===suggestionToken)closeSuggestions()}}
-$('searchQ').addEventListener('focus',()=>setTimeout(()=>$('searchQ').scrollIntoView({behavior:'smooth',block:'start'}),250));
+$('searchQ').addEventListener('focus',()=>{setTimeout(()=>$('searchQ').scrollIntoView({behavior:'smooth',block:'start'}),250);if(!$('searchQ').value.trim())showRecentSearches()});
 $('searchQ').addEventListener('input',()=>{
  clearTimeout(window.ltSearchTrack);
  const q=$('searchQ').value.trim();
  if(q.length>=3)window.ltSearchTrack=setTimeout(()=>trackActivity('search',q),1200);
+ $('clearSearch').hidden=!$('searchQ').value;
  clearTimeout(suggestionTimer);suggestionToken++;suggestionItems=[];suggestionIndex=-1;
  const box=$('suggestions');
  if($('searchQ').value.trim().length>=2){box.innerHTML='<div class="m" style="padding:10px">Buscando la coincidencia exacta…</div>';box.hidden=false}
