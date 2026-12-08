@@ -386,9 +386,6 @@ html[data-theme=light] .lyrics p.on{color:#fff}
 .moduleGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px;margin:10px 0}
 .eqGrid{display:grid;gap:10px;margin:12px 0}.eqGrid label{display:grid;grid-template-columns:112px 1fr 44px;align-items:center;gap:10px}
 .eqGrid output{text-align:right;color:var(--muted);font-variant-numeric:tabular-nums}
-.playerPresets{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px}
-.playerPresets button{padding:7px 11px;min-height:36px;font-size:.86rem}
-.playerPresets button.sel{outline:2px solid var(--accent)}
 html[data-player-preset=portada] #player .head{align-items:flex-end}
 html[data-player-preset=portada] #playerImg{width:118px;height:118px;border-radius:24px}
 html[data-player-preset=portada] #player h2{font-size:clamp(1.55rem,5vw,2.35rem);line-height:1.05}
@@ -505,7 +502,6 @@ html.module-hide-status #playerStatus{display:none}
 <div class="tabs"><button id="tabVideo" class="sel">Video</button><button id="tabLyrics">Letra</button></div>
 <div id="lyricsPanel" hidden></div>
 <div class="progress"><span id="timeNow">0:00</span><input type="range" id="seek" min="0" max="100" value="0" aria-label="Progreso"><span id="timeEnd">0:00</span></div>
-<div class="playerPresets" aria-label="Tema rápido del reproductor"><button type="button" data-player-preset="cristal">Cristal</button><button type="button" data-player-preset="portada">Portada</button><button type="button" data-player-preset="letra">Letra</button><button type="button" data-player-preset="minimal">Minimal</button><button type="button" data-player-preset="neon">Neón</button></div>
 <details class="bulkBox" id="playerEq"><summary>Ecualizador</summary>
 <p class="m">Se aplica a tus archivos de Sin conexión. YouTube no permite ecualizar su reproductor incrustado.</p>
 <div class="row" role="group" aria-label="Presets de ecualizador">
