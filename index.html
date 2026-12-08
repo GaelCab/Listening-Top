@@ -876,20 +876,23 @@ function fill(pool,seconds,seedNames=[]){
    if(next&&take(next))progressed=true}}
  for(const s of pool){if(total>=seconds)break;take(s)}
  return out}
-// Semillas: al menos una canción de cada artista que metiste.
-function seedSelection(seconds){
+// Semillas: una de cada artista (minoritaros primero) sin pasarse de la
+// duración elegida ni repetir la misma canción con créditos distintos.
+function seedSelection(seconds,maxSeconds=seconds){
  const byArtist=new Map();
  st.likes.forEach(s=>{
   const key=compactSearch(s.a);
   if(!byArtist.has(key))byArtist.set(key,[]);
   byArtist.get(key).push(s)});
+ const groups=[...byArtist.values()].sort((a,b)=>a.length-b.length);
  const out=[];let total=0;
- // Primera ronda siempre: una de cada artista, aunque pase el presupuesto.
- for(const songs of byArtist.values()){out.push(songs[0]);total+=songs[0].sec}
+ for(const songs of groups){
+  const next=songs.find(s=>!out.some(x=>sameSong(x,s)));
+  if(next&&total<maxSeconds){out.push(next);total+=next.sec}}
  let progressed=true;
  while(total<seconds&&progressed){
   progressed=false;
-  for(const songs of byArtist.values()){
+  for(const songs of groups){
    const next=songs.find(s=>!out.some(x=>sameSong(x,s)));
    if(next&&total<seconds){out.push(next);total+=next.sec;progressed=true}}}
  return out}
@@ -919,7 +922,7 @@ async function run(explore,restart=false){if(!explore)trackActivity('playlist_cr
   if(restart)pool=pool.map(s=>({...s,score:s.score*(.7+Math.random()*.7)})).sort((a,b)=>b.score-a.score);
   const seedNames=taste().slice().sort((a,b)=>a.n-b.n).map(x=>x.name);
   if(explore){st.found=fill(pool,2400,seedNames);tab='Explorar'}
-  else{const mins=+$('len').value,seeds=seedSelection(mins*20);
+  else{const mins=+$('len').value,seeds=seedSelection(mins*20,mins*36);
    const recs=fill(pool,Math.max(0,mins*60-seeds.reduce((n,s)=>n+s.sec,0)),seedNames);
    st.list=orderPlaylist(seeds,recs);tab='Playlist'}
   const got=Math.round((explore?st.found:st.list).reduce((n,s)=>n+s.sec,0)/60);
