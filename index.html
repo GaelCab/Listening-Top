@@ -336,7 +336,7 @@ function scoreSearch(s,text){
  for(const word of ['remix','live','en vivo','acoustic','acustico','karaoke','instrumental','sped up','slowed','cover','tribute'])
   if(full.includes(word)&&!q.includes(word))best-=45;
  if(full.includes('feat')&&!q.includes('feat')&&!artists.includes(q))best-=5;
- best+=Math.min(14,Math.log10((s.pop||1)+1)*2);
+ best+=Math.min(55,Math.log10((s.pop||1)+1)*8);
  return best}
 const searchCache=new Map();
 function jsonp(url,params={}){
@@ -377,6 +377,18 @@ async function deezerArtistTop(text){
   const top=(await dz('artist/'+exact.id+'/top',{limit:25})).data||[];
   return top.map(song).map(s=>({...s,source:'Deezer'}));
  }catch{return[]}}
+async function artistSearch(text){
+ if(/\s+-\s+/.test(text))return null;
+ try{
+  const artists=(await dz('search/artist',{q:text,limit:10})).data||[];
+  const q=compactSearch(text);
+  const ranked=artists.map(a=>({a,score:(compactSearch(a.name)===q?1000:compactSearch(a.name).startsWith(q)?650:editRatio(compactSearch(a.name),q)*500)+Math.min(120,Math.log10((a.nb_fan||1)+1)*18)})).sort((x,y)=>y.score-x.score);
+  const best=ranked[0];
+  if(!best||best.score<620)return null;
+  const top=(await dz('artist/'+best.a.id+'/top',{limit:25})).data||[];
+  const songs=top.map(song).map(x=>({...x,source:'Deezer',sources:['Deezer']})).sort((a,b)=>(b.pop||0)-(a.pop||0)).slice(0,8);
+  return songs.length?{artist:best.a,songs}:null;
+ }catch{return null}}
 async function searchSongs(text,limit=8){
  const clean=text.trim(),cacheKey=normSearch(clean)+'|'+limit;
  if(searchCache.has(cacheKey))return searchCache.get(cacheKey);
@@ -430,11 +442,16 @@ function closeSuggestions(){
 function chooseSuggestion(s){
  like(s);$('searchQ').value='';closeSuggestions();render();
  say('Añadida: '+s.t+' de '+s.a)}
-function renderSuggestions(items){
+function renderSuggestions(items,artist=null){
  suggestionItems=items;suggestionIndex=-1;
  const box=$('suggestions');
  if(!items.length){closeSuggestions();return}
  box.innerHTML='';
+ if(artist){
+  const head=document.createElement('div');
+  head.className='suggestion';head.style.cursor='default';
+  head.innerHTML=`<img alt="" src="${esc(artist.picture_medium||artist.picture||'')}" style="border-radius:50%"><span><strong>${esc(artist.name)}</strong><br><small>Perfil del artista · canciones más populares</small></span>`;
+  box.append(head)}
  items.forEach((s,i)=>{
   const b=document.createElement('button');
   b.className='suggestion';b.type='button';b.setAttribute('role','option');
@@ -449,6 +466,9 @@ async function updateSuggestions(){
  if(text.length<2||/^https?:/i.test(text)){closeSuggestions();return}
  const box=$('suggestions');box.innerHTML='<div class="m" style="padding:10px">Buscando la coincidencia exacta…</div>';box.hidden=false;$('searchQ').setAttribute('aria-expanded','true');
  try{
+  const artistResult=await artistSearch(text);
+  if(token!==suggestionToken||$('searchQ').value.trim()!==text)return;
+  if(artistResult){renderSuggestions(artistResult.songs,artistResult.artist);return}
   const results=await searchSongs(text,8);
   if(token!==suggestionToken||$('searchQ').value.trim()!==text)return;
   renderSuggestions(results);
