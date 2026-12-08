@@ -491,7 +491,7 @@ html.module-hide-status #playerStatus{display:none}
 </section>
 <p class="m homeView" id="msg" role="status">Agrega una canción para empezar a armar tu sesión.</p>
 <section class="panel" id="statsPanel" hidden aria-labelledby="statsTitle"><h2 id="statsTitle">Estadísticas</h2><p class="m">Tus gustos y tu actividad en este dispositivo, fuera de la página principal.</p><div id="tasteStats"></div><h3>Actividad en este dispositivo</h3><p class="m">Solo se guarda en este dispositivo.</p><div id="activitySummary" class="m"></div><ul id="activityList" class="m"></ul><button type="button" id="clearActivity">Borrar actividad local</button></section>
-<section class="panel" id="eqPanel" hidden aria-labelledby="eqTitle"><h2 id="eqTitle">Ecualizador</h2><p class="m">Se aplica a tus archivos de Sin conexión. YouTube no permite ecualizar su reproductor incrustado.</p>
+<section class="panel" id="eqPanel" hidden aria-labelledby="eqTitle"><h2 id="eqTitle">Ecualizador</h2><p class="m"><strong>No cambia las canciones de YouTube</strong>, porque YouTube no permite ecualizar su reproductor incrustado. Sí se aplica a tus archivos de <strong>Sin conexión</strong>.</p><div class="row"><button type="button" id="eqTest">Probar ecualizador</button><span class="m">Suena una prueba para escuchar el cambio al mover las bandas.</span></div>
 <div class="row" role="group" aria-label="Presets de ecualizador">
 <button type="button" data-eq-preset="plano">Plano</button>
 <button type="button" data-eq-preset="graves">Graves</button>
@@ -620,7 +620,7 @@ function ensureAudioLab(){
    const treble=make('highshelf',8000);
    const compressor=ctx.createDynamicsCompressor();
    source.connect(bass);bass.connect(lowMid);lowMid.connect(mid);mid.connect(highMid);highMid.connect(treble);treble.connect(compressor);compressor.connect(ctx.destination);
-   audioLab={ctx,bass,lowMid,mid,highMid,treble}}
+   audioLab={ctx,input:bass,bass,lowMid,mid,highMid,treble}}
   if(audioLab.ctx.state==='suspended')audioLab.ctx.resume();
   paintEq();
  }catch{}}
@@ -638,7 +638,17 @@ function initAudioLab(){
  document.querySelectorAll('[data-eq-preset]').forEach(b=>b.onclick=()=>{
   const values=presets[b.dataset.eqPreset]||presets.plano;
   const eq={};EQ_BANDS.forEach((band,i)=>eq[band]=values[i]);
-  localStorage.ltEq=JSON.stringify(eq);paintEq()})}
+  localStorage.ltEq=JSON.stringify(eq);paintEq()});
+ let eqTestNodes=null;
+ $('eqTest').onclick=()=>{
+  ensureAudioLab();if(!audioLab)return;
+  if(eqTestNodes){
+   eqTestNodes.forEach(n=>{try{n.stop()}catch{}});
+   eqTestNodes=null;$('eqTest').textContent='Probar ecualizador';return}
+  const ctx=audioLab.ctx,gain=ctx.createGain();gain.gain.value=.08;gain.connect(audioLab.input);
+  eqTestNodes=[55,220,880,3520].map(freq=>{
+   const osc=ctx.createOscillator();osc.type='sine';osc.frequency.value=freq;osc.connect(gain);osc.start();return osc});
+  $('eqTest').textContent='Detener prueba'}}
 let queue=[],qIndex=-1,currentSong,playerTab='video',ytPlayer,lyricsLines=[],lyricsFor,lyricsSynced=false,playToken=0,userPaused=false;
 let playbackBlocked=false,currentVideoId='',videoCandidates=[],candidateIndex=-1,lastVideoErrorAt=0,ytErrorHooked=false;
 try{Object.assign(st,JSON.parse(localStorage.lt||'{}'))}catch{}
