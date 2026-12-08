@@ -797,31 +797,113 @@ function like(s){st.no=st.no.filter(i=>i!==s.id);
 // perfil: cuánto pesa cada artista en tus gustos
 function taste(){const m=new Map();st.likes.forEach(s=>{const x=m.get(s.aid)||{id:s.aid,name:s.a,n:0};x.n++;m.set(s.aid,x)});return [...m.values()].sort((a,b)=>b.n-a.n)}
 async function candidates(explore){
- const mine=taste().slice(0,5),known=new Set(st.likes.map(s=>s.aid)),pool=new Map();
- const pop=st.likes.reduce((n,s)=>n+s.pop,0)/st.likes.length;
- for(const art of mine){
+ // Todos los artistas semilla cuentan, también el que solo tiene una canción:
+ // si no, un género minoritario (ej. un rap entre puro rock) quedaba fuera.
+ const mine=taste().slice(0,12),known=new Set(st.likes.map(s=>s.aid)),pool=new Map();
+ const pop=st.likes.reduce((n,s)=>n+(s.pop||0),0)/Math.max(1,st.likes.length);
+ const seeds=[];
+ await Promise.all(mine.map(async art=>{
   let id=art.id;
   if(typeof id!=='number'){
    const r=(await dz('search/artist',{q:art.name,limit:5})).data||[];
-   id=r.find(a=>compactSearch(a.name)===compactSearch(art.name))?.id;
-   if(!id)continue}
-  const rel=(await dz('artist/'+id+'/related',{limit:8})).data||[];
-  const sources=[...(explore?[]:[{id,w:1}]),...rel.filter(r=>!explore||!known.has(r.id)).map((r,i)=>({id:r.id,w:.8-i*.05}))].slice(0,7);
-  const tops=await Promise.all(sources.map(x=>dz('artist/'+x.id+'/top',{limit:8})));
-  tops.forEach((res,k)=>(res.data||[]).forEach((r,i)=>{
-   const s=song(r);if(!s.preview||st.no.includes(s.id)||st.likes.some(l=>l.id===s.id)||explore&&known.has(s.aid))return;
-   const c=pool.get(s.id)||{...s,score:0,why:art.name};
-   // afinidad + posición en el top + popularidad parecida a la tuya
-   c.score+=art.n*sources[k].w*(1-i*.06)+.3*(1-Math.min(1,Math.abs(s.pop-pop)/5e5));pool.set(s.id,c)}))}
- return [...pool.values()].sort((a,b)=>b.score-a.score)}
-// elige las mejores sin repetir demasiado a un artista, hasta llenar el tiempo
+   id=r.find(a=>compactSearch(a.name)===compactSearch(art.name))?.id}
+  if(id)seeds.push({...art,id})}));
+ // Grafo: cada artista fuente recuerda de qué semillas viene. Un artista
+ // relacionado con dos semillas distintas es un puente entre géneros.
+ const sources=new Map();
+ const addSource=(id,seed,w,isSeed=false)=>{
+  const x=sources.get(id)||{id,seeds:new Map(),isSeed:false,weight:0};
+  x.isSeed=x.isSeed||isSeed;
+  x.seeds.set(seed.name,Math.max(x.seeds.get(seed.name)||0,w));
+  x.weight=Math.max(x.weight,w);
+  sources.set(id,x)};
+ await Promise.all(seeds.map(async seed=>{
+  if(!explore)addSource(seed.id,seed,1,true);
+  const rel=(await dz('artist/'+seed.id+'/related',{limit:12})).data||[];
+  rel.forEach((r,i)=>{if(!explore||!known.has(r.id))addSource(r.id,seed,.85-i*.04)})}));
+ const chosen=[...sources.values()]
+  .sort((a,b)=>(b.seeds.size-a.seeds.size)||(b.isSeed-a.isSeed)||(b.weight-a.weight))
+  .slice(0,40);
+ const tops=await Promise.all(chosen.map(x=>dz('artist/'+x.id+'/top',{limit:10})));
+ tops.forEach((res,k)=>{
+  const source=chosen[k],seedNames=[...source.seeds.keys()];
+  (res.data||[]).forEach((r,i)=>{
+   const s=song(r);
+   if(!s.preview||st.no.includes(s.id)||st.likes.some(l=>sameSong(l,s))||explore&&known.has(s.aid))return;
+   let c=[...pool.values()].find(x=>sameSong(x,s));
+   if(!c){c={...s,score:0,seeds:new Set(),seedWeight:0};pool.set(s.id,c)}
+   seedNames.forEach(name=>{
+    c.seeds.add(name);
+    const seed=seeds.find(x=>x.name===name);
+    c.seedWeight=Math.max(c.seedWeight,seed?.n||1);
+    c.score+=(seed?.n||1)*source.seeds.get(name)*(1-i*.05)});
+   c.score+=.3*(1-Math.min(1,Math.abs((s.pop||0)-pop)/5e5))})});
+ return [...pool.values()].map(c=>{
+  const seedNames=[...c.seeds];
+  // Puente: conecta dos o más gustos distintos, vale extra.
+  if(seedNames.length>1)c.score+=(seedNames.length-1)*2.5;
+  return {...c,seeds:seedNames,bridge:seedNames.length>1,
+   why:seedNames.length>1?'conecta '+seedNames.join(' + '):seedNames[0]}})
+  .sort((a,b)=>b.score-a.score)}
+// Elige sin que el género mayoritario tape a los demás: primero puentes,
+// luego una canción por cada gusto en rondas, y al final rellena global.
 function fill(pool,seconds){
- const out=[],count={},seen=new Set();let total=0;
- for(const max of [2,4])for(const s of pool){
-  if(total>=seconds)return out;
-  const k=(s.t+s.a).toLowerCase();
-  if(seen.has(k)||(count[s.aid]||0)>=max)continue;
-  seen.add(k);count[s.aid]=(count[s.aid]||0)+1;total+=s.sec;out.push(s)}
+ const out=[],count={};let total=0;
+ const take=s=>{
+  if(total>=seconds||out.some(x=>sameSong(x,s))||(count[s.aid]||0)>=3)return false;
+  count[s.aid]=(count[s.aid]||0)+1;total+=s.sec;out.push(s);return true};
+ // Puentes entre géneros primero (hasta ~1/3 del tiempo a llenar).
+ for(const s of pool.filter(x=>x.bridge)){
+  if(total>=seconds/3)break;
+  take(s)}
+ // Rondas por gusto: cada semilla aporta antes de que otra repita.
+ const clusters=new Map();
+ pool.forEach(s=>{
+  const key=s.seeds?.[0]||s.why||s.a;
+  if(!clusters.has(key))clusters.set(key,[]);
+  clusters.get(key).push(s)});
+ const clusterList=[...clusters.values()];
+ let progressed=true;
+ while(total<seconds&&progressed){
+  progressed=false;
+  for(const cluster of clusterList){
+   if(total>=seconds)break;
+   const next=cluster.find(s=>!out.some(x=>sameSong(x,s))&&(count[s.aid]||0)<3);
+   if(next&&take(next))progressed=true}}
+ for(const s of pool){if(total>=seconds)break;take(s)}
+ return out}
+// Semillas: al menos una canción de cada artista que metiste.
+function seedSelection(seconds){
+ const byArtist=new Map();
+ st.likes.forEach(s=>{
+  const key=compactSearch(s.a);
+  if(!byArtist.has(key))byArtist.set(key,[]);
+  byArtist.get(key).push(s)});
+ const out=[];let total=0,progressed=true;
+ while(total<seconds&&progressed){
+  progressed=false;
+  for(const songs of byArtist.values()){
+   const next=songs.find(s=>!out.some(x=>sameSong(x,s)));
+   if(next&&total<seconds){out.push(next);total+=next.sec;progressed=true}}}
+ return out}
+// Orden en cadena: cada canción se conecta con la anterior (mismo gusto,
+// puente entre gustos o mismo artista), sin saltos bruscos de género.
+function orderPlaylist(seeds,recs){
+ const remaining=[...seeds.map(s=>({...s,seeds:[s.a],isSeed:true})),...recs];
+ if(!remaining.length)return [];
+ const out=[remaining.shift()];
+ while(remaining.length){
+  const current=out[out.length-1];
+  let bestIndex=0,bestScore=-Infinity;
+  remaining.forEach((s,i)=>{
+   let score=(s.score||0)*.15;
+   const shared=(s.seeds||[]).filter(name=>(current.seeds||[]).includes(name)).length;
+   score+=shared*3;
+   if(s.bridge)score+=1.5;
+   if(compactSearch(s.a)===compactSearch(current.a))score+=1;
+   if(s.isSeed&&current.isSeed)score-=.7;
+   if(score>bestScore){bestScore=score;bestIndex=i}});
+  out.push(remaining.splice(bestIndex,1)[0])}
  return out}
 async function run(explore,restart=false){if(!explore)trackActivity('playlist_created');
  if(busy)return;if(!st.likes.length)return say('Primero añade una canción.');
@@ -829,8 +911,9 @@ async function run(explore,restart=false){if(!explore)trackActivity('playlist_cr
  try{let pool=await candidates(explore);
   if(restart)pool=pool.map(s=>({...s,score:s.score*(.7+Math.random()*.7)})).sort((a,b)=>b.score-a.score);
   if(explore){st.found=fill(pool,2400);tab='Explorar'}
-  else{const mins=+$('len').value,seeds=fill(st.likes.slice().reverse(),mins*30);
-   st.list=[...seeds,...fill(pool,mins*60-seeds.reduce((n,s)=>n+s.sec,0))];tab='Playlist'}
+  else{const mins=+$('len').value,seeds=seedSelection(mins*30);
+   const recs=fill(pool,mins*60-seeds.reduce((n,s)=>n+s.sec,0));
+   st.list=orderPlaylist(seeds,recs);tab='Playlist'}
   const got=Math.round((explore?st.found:st.list).reduce((n,s)=>n+s.sec,0)/60);
   say(pool.length?(restart?'Playlist reiniciada con tus mismas canciones base: ':'Listo: ')+got+' minutos de música.':'No hubo resultados. Revisa tu conexión o añade otra canción.');render()
  }catch{say('No pude crear la playlist. Intenta de nuevo.')}finally{busy=false}}
