@@ -213,6 +213,11 @@ function scoreSearch(s,text){
    else if(q.includes(title)&&q.includes(artist))score+=110;
    else if(compactSearch(q)===compactSearch(title+artist)||compactSearch(q)===compactSearch(artist+title))score+=160;
   }
+  const exactTitle=compactSearch(title)===compactSearch(want.title);
+  const exactArtist=want.artist&&compactSearch(artists).split(',').some(a=>compactSearch(a)===compactSearch(want.artist));
+  if(exactTitle&&exactArtist)score+=3000;
+  else if(exactTitle)score+=1200;
+  else if(exactArtist)score+=500;
   const qWords=new Set(q.split(' ').filter(w=>w.length>1));
   const titleWords=title.split(' ').filter(Boolean);
   score+=titleWords.filter(w=>qWords.has(w)).length*10;
@@ -254,19 +259,28 @@ async function youtubeSongs(text){
     alb:'YouTube',img:x.videoThumbnails?.[0]?.url||'',preview:'',sec:x.lengthSeconds,pop:x.viewCount||0,
     ytOriginal:x.videoId,source:'YouTube'}});
  }catch{return[]}}
+async function deezerArtistTop(text){
+ try{
+  const artists=(await dz('search/artist',{q:text,limit:10})).data||[];
+  const exact=artists.find(a=>compactSearch(a.name)===compactSearch(text));
+  if(!exact)return[];
+  const top=(await dz('artist/'+exact.id+'/top',{limit:25})).data||[];
+  return top.map(song).map(s=>({...s,source:'Deezer'}));
+ }catch{return[]}}
 async function searchSongs(text,limit=8){
  const clean=text.trim(),cacheKey=normSearch(clean)+'|'+limit;
  if(searchCache.has(cacheKey))return searchCache.get(cacheKey);
  const parts=clean.split(/\s+-\s+/).filter(Boolean);
- const queries=[clean.replace(/ - /g,' '),'"'+clean.replace(/ - /g,' ')+'"'];
+ const queries=[clean.replace(/ - /g,' '),'"'+clean.replace(/ - /g,' ')+'"','track:"'+clean.replace(/ - /g,' ')+'"'];
  if(parts.length>1){
   queries.push('artist:"'+parts[0]+'" track:"'+parts.slice(1).join(' - ')+'"');
   queries.push('artist:"'+parts[parts.length-1]+'" track:"'+parts.slice(0,-1).join(' - ')+'"')}
- const [deezerBatches,itunes,youtube]=await Promise.all([
+ const [deezerBatches,itunes,youtube,artistTop]=await Promise.all([
   Promise.all(queries.map(q=>dz('search',{q,limit:50}).then(r=>(r.data?.map(song)||[]).map(s=>({...s,source:'Deezer'}))).catch(()=>[]))),
   itunesSongs(clean.replace(/ - /g,' ')).catch(()=>[]),
-  youtubeSongs(clean.replace(/ - /g,' ')).catch(()=>[])]);
- const all=[...deezerBatches.flat(),...itunes,...youtube];
+  youtubeSongs(clean.replace(/ - /g,' ')).catch(()=>[]),
+  deezerArtistTop(clean)]);
+ const all=[...deezerBatches.flat(),...itunes,...youtube,...artistTop];
  const groups=new Map();
  for(const item of all){
   const mainArtist=String(item.artists||item.a).split(',')[0];
@@ -330,8 +344,11 @@ async function updateSuggestions(){
   renderSuggestions(results);
  }catch{if(token===suggestionToken)closeSuggestions()}}
 $('searchQ').addEventListener('input',()=>{
- clearTimeout(suggestionTimer);
- suggestionTimer=setTimeout(updateSuggestions,280)});
+ clearTimeout(suggestionTimer);suggestionToken++;suggestionItems=[];suggestionIndex=-1;
+ const box=$('suggestions');
+ if($('searchQ').value.trim().length>=2){box.innerHTML='<div class="m" style="padding:10px">Buscando la coincidencia exacta…</div>';box.hidden=false}
+ else closeSuggestions();
+ suggestionTimer=setTimeout(updateSuggestions,220)});
 $('searchQ').addEventListener('keydown',e=>{
  const buttons=[...$('suggestions').querySelectorAll('.suggestion')];
  if(e.key==='Escape')closeSuggestions();
