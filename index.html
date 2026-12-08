@@ -751,14 +751,16 @@ async function findVideo(s){
   title+' '+mainArtist+' audio oficial'];
  const instances=['https://yt.chocolatemoo53.com','https://inv.nadeko.net','https://invidious.privacyredirect.com','https://invidious.nerdvpn.de'];
  const batches=[];
- for(const instance of instances){
-  const instanceBatches=await Promise.all(queries.map(async query=>{
-   try{
-    const r=await fetchJson(instance+'/api/v1/search?'+new URLSearchParams({q:query,type:'video',page:'1'}),{},7000);
-    return r.ok?await r.json():[];
-   }catch{return[]}}));
-  batches.push(...instanceBatches);
-  if(instanceBatches.flat().some(x=>x.type==='video'&&x.videoId))break;
+ const searchInstance=async instance=>Promise.all(queries.slice(0,6).map(async query=>{
+  try{
+   const r=await fetchJson(instance+'/api/v1/search?'+new URLSearchParams({q:query,type:'video',page:'1'}),{},4500);
+   return r.ok?await r.json():[];
+  }catch{return[]}}));
+ const first=await Promise.all(instances.slice(0,2).map(searchInstance));
+ batches.push(...first.flat());
+ if(!batches.flat().some(x=>x.type==='video'&&x.videoId)){
+  const rest=await Promise.all(instances.slice(2).map(searchInstance));
+  batches.push(...rest.flat());
  }
  const seen=new Set(),all=[];
  for(const x of batches.flat()){
@@ -880,7 +882,8 @@ async function play(s,list){userPaused=false;trackActivity('play',s.t+' · '+s.a
  $('lyricsPanel').innerHTML='<div class="lyrics"><p>Buscando la letra…</p></div>';
  setPlayIcon(false);setPlayerTab(playerTab);setMediaSession(s);render();
  $('player').scrollIntoView({behavior:'smooth',block:'start'});
- const videoId=await Promise.race([findVideo(s),new Promise(resolve=>setTimeout(()=>resolve(''),14000))]);
+ loadYouTubeApi();
+ const videoId=await Promise.race([findVideo(s),new Promise(resolve=>setTimeout(()=>resolve(''),10000))]);
  if(token!==playToken)return;
  if(!videoId){
   $('playerStatus').innerHTML='No encontré el video exacto de esta canción, así que no reproduje uno diferente. <a href="https://www.youtube.com/results?search_query='+encodeURIComponent(s.a+' '+s.t)+'" target="_blank" rel="noopener">Buscar en YouTube</a>';
@@ -888,15 +891,22 @@ async function play(s,list){userPaused=false;trackActivity('play',s.t+' · '+s.a
  $('playerStatus').innerHTML='Video exacto: '+esc(s.ytTitle||s.t)+' · <a href="https://www.youtube.com/watch?v='+esc(videoId)+'" target="_blank" rel="noopener">Abrir en YouTube</a>';
  loadLyrics(s,videoId);
  await loadYouTubeApi();if(token!==playToken)return;
+ const startVideo=()=>{
+  if(token!==playToken||userPaused)return;
+  try{
+   if(ytPlayer?.getPlayerState?.()===1){ytPlayer.unMute?.();ytPlayer.setVolume?.(100);return}
+   ytPlayer?.playVideo?.();
+  }catch{}};
  if(ytPlayer?.loadVideoById){
-  try{ytPlayer.mute?.()}catch{} ytPlayer.loadVideoById(videoId);try{ytPlayer.playVideo()}catch{}
-  setTimeout(()=>{if(token===playToken)try{ytPlayer.playVideo()}catch{}},350);
-  setTimeout(()=>{if(token===playToken&&ytPlayer.getPlayerState?.()!==1)try{ytPlayer.playVideo()}catch{}},1400);
- }else ytPlayer=new YT.Player('ytBox',{videoId,playerVars:{autoplay:1,rel:0,playsinline:1},events:{
-  onReady:e=>e.target.playVideo(),
-  onError:()=>{if(token===playToken)$('playerStatus').textContent='YouTube no pudo reproducir este video aquí. Prueba Siguiente o ábrelo en YouTube.'},
+  try{ytPlayer.mute?.()}catch{}
+  ytPlayer.loadVideoById(videoId);
+  [0,350,1000,2200,4500].forEach(ms=>setTimeout(startVideo,ms));
+ }else ytPlayer=new YT.Player('ytBox',{videoId,playerVars:{autoplay:1,mute:1,rel:0,playsinline:1},events:{
+  onReady:e=>{try{e.target.mute()}catch{} e.target.playVideo();[350,1000,2200,4500].forEach(ms=>setTimeout(startVideo,ms))},
+  onError:()=>{if(currentSong===s)$('playerStatus').textContent='YouTube no pudo reproducir este video aquí. Prueba Siguiente o ábrelo en YouTube.'},
   onStateChange:e=>{
    setPlayIcon(e.data===1);
+   if(e.data===1)try{ytPlayer.unMute?.();ytPlayer.setVolume?.(100)}catch{}
    if('mediaSession' in navigator)navigator.mediaSession.playbackState=e.data===1?'playing':'paused';
    if(e.data===0)nextSong(1)}}})}
 function parseSynced(text){
@@ -997,14 +1007,15 @@ $('nextSong').onclick=()=>nextSong(1);
 function togglePlayback(){
  try{
   if(ytPlayer?.getPlayerState?.()===1){userPaused=true;ytPlayer.pauseVideo()}
-  else{userPaused=false;ytPlayer?.playVideo?.()}
+  else{userPaused=false;try{ytPlayer?.unMute?.();ytPlayer?.setVolume?.(100)}catch{} ytPlayer?.playVideo?.()}
  }catch{}}
 setInterval(()=>{
  if(!currentSong||userPaused||document.hidden)return;
  try{
   const state=ytPlayer?.getPlayerState?.();
-  if(state===2||state===5)ytPlayer.playVideo();
- }catch{}},4000);
+  if(state===1){ytPlayer.unMute?.();ytPlayer.setVolume?.(100)}
+  else if(state===2||state===5)ytPlayer.playVideo();
+ }catch{}},2500);
 $('togglePlay').onclick=togglePlayback;
 $('miniToggle').onclick=togglePlayback;
 $('miniNext').onclick=()=>nextSong(1);
