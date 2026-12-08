@@ -377,6 +377,44 @@ button:disabled{opacity:.55;transform:none}
 .lyrics p.on{color:#fff;background:rgba(255,255,255,.14);backdrop-filter:blur(10px);box-shadow:inset 0 1px 0 rgba(255,255,255,.4),0 14px 34px rgba(0,0,0,.22)}
 html[data-theme=light] .lyrics p{color:rgba(255,255,255,.48)}
 html[data-theme=light] .lyrics p.on{color:#fff}
+
+/* Estudio del reproductor: presets y módulos */
+.presetGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(128px,1fr));gap:10px;margin:12px 0}
+.presetGrid button{text-align:left;padding:14px;border-radius:20px;min-height:76px}
+.presetGrid button.sel{outline:2px solid var(--accent)}
+.presetGrid small{display:block;color:var(--muted);margin-top:4px;font-weight:500}
+.moduleGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px;margin:10px 0}
+.eqGrid{display:grid;gap:10px;margin:12px 0}.eqGrid label{display:grid;grid-template-columns:74px 1fr 44px;align-items:center;gap:10px}
+.eqGrid output{text-align:right;color:var(--muted);font-variant-numeric:tabular-nums}
+.playerPresets{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px}
+.playerPresets button{padding:7px 11px;min-height:36px;font-size:.86rem}
+.playerPresets button.sel{outline:2px solid var(--accent)}
+html[data-player-preset=portada] #player .head{align-items:flex-end}
+html[data-player-preset=portada] #playerImg{width:118px;height:118px;border-radius:24px}
+html[data-player-preset=portada] #player h2{font-size:clamp(1.55rem,5vw,2.35rem);line-height:1.05}
+html[data-player-preset=portada] #player{background:linear-gradient(150deg,color-mix(in srgb,var(--cover1,var(--dynamic)) 42%,transparent),color-mix(in srgb,var(--cover2,var(--dynamic2)) 24%,transparent)),var(--glass-fill)}
+html[data-player-preset=letra] #playerImg{width:72px;height:72px}
+html[data-player-preset=letra] .lyrics{max-height:470px}
+html[data-player-preset=letra] .lyrics p{font-size:1.48rem}
+html[data-player-preset=letra].lyricsMode #ytWrap,html[data-player-preset=letra] #player.lyricsMode #ytWrap iframe{height:150px}
+html[data-player-preset=minimal] .panel,html[data-player-preset=minimal] #player{border-radius:18px;box-shadow:none;backdrop-filter:blur(8px)}
+html[data-player-preset=minimal] #playerImg{width:48px;height:48px;border-radius:10px}
+html[data-player-preset=neon]{--accent:#22d3ee;--accent2:#e879f9}
+html[data-player-preset=neon] #player{box-shadow:0 0 0 1px color-mix(in srgb,var(--accent) 55%,transparent),0 0 42px color-mix(in srgb,var(--accent2) 34%,transparent)}
+html.module-cover-large #playerImg{width:104px;height:104px;border-radius:22px}
+html.module-lyrics-large .lyrics p{font-size:1.5rem}
+html.module-compact-controls #player .controls button{width:46px;height:46px;min-height:46px}
+html.module-compact-controls #player .controls #togglePlay{width:54px;height:54px;min-height:54px}
+html.module-hide-status #playerStatus{display:none}
+@media(max-width:700px){
+ html[data-player-preset=portada] #playerImg{width:92px;height:92px}
+ html.module-cover-large #playerImg{width:84px;height:84px}
+ .eqGrid label{grid-template-columns:62px 1fr 40px}
+}
+@media(max-height:520px) and (orientation:landscape){
+ html[data-player-preset=portada] #playerImg{width:72px;height:72px}
+ .lyrics{max-height:42dvh}
+}
 </style></head><body><main>
 <div class="topbar"><button type="button" id="openMenu" aria-label="Abrir menú" aria-expanded="false" aria-controls="sideMenu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v2H4zm0 5h16v2H4zm0 5h16v2H4z"/></svg></button><div><h1>Tu música,<br><em>a tu medida.</em></h1><p class="m">Mezcla y reordena canciones según tus gustos hasta llenar el tiempo que elijas.</p></div></div>
 <div id="menuOverlay" hidden></div>
@@ -400,6 +438,35 @@ html[data-theme=light] .lyrics p.on{color:#fff}
 <h3>Fondo personalizado</h3>
 <label class="row"><input type="checkbox" id="auroraMotionToggle"><span><strong>Fondo en movimiento</strong><br><span class="m">Apágalo para dejar Aurora viva estática.</span></span></label>
 <label class="row"><input type="checkbox" id="auroraToggle"><span><strong>Aurora viva</strong><br><span class="m">Fondo difuminado en movimiento, con colores de la portada que suena.</span></span></label>
+
+<h3>Estudio del reproductor</h3>
+<p class="m">Temas y módulos para cambiar cómo se ve y se siente Listening Top. Se guardan en este dispositivo.</p>
+<div class="presetGrid" id="playerPresetGrid" role="group" aria-label="Tema del reproductor">
+<button type="button" data-player-preset="cristal"><strong>Cristal</strong><small>Liquid Glass equilibrado</small></button>
+<button type="button" data-player-preset="portada"><strong>Portada viva</strong><small>Portada grande y colores de la canción</small></button>
+<button type="button" data-player-preset="letra"><strong>Letra protagonista</strong><small>Abre la letra y la hace más grande</small></button>
+<button type="button" data-player-preset="minimal"><strong>Minimal</strong><small>Menos brillo, más directo</small></button>
+<button type="button" data-player-preset="neon"><strong>Neón</strong><small>Cian y rosa con resplandor</small></button>
+</div>
+<div class="moduleGrid">
+<label class="row"><input type="checkbox" data-module="cover-large"><span><strong>Portada grande</strong></span></label>
+<label class="row"><input type="checkbox" data-module="lyrics-large"><span><strong>Letra grande</strong></span></label>
+<label class="row"><input type="checkbox" data-module="compact-controls"><span><strong>Controles compactos</strong></span></label>
+<label class="row"><input type="checkbox" data-module="hide-status"><span><strong>Ocultar estado del video</strong></span></label>
+</div>
+<h3>Audio Lab</h3>
+<p class="m">Ecualizador para tus archivos de <strong>Sin conexión</strong>. YouTube no permite procesar el audio de su reproductor incrustado, así que ahí no se aplica.</p>
+<div class="row" role="group" aria-label="Presets de ecualizador">
+<button type="button" data-eq-preset="plano">Plano</button>
+<button type="button" data-eq-preset="graves">Graves</button>
+<button type="button" data-eq-preset="voz">Voz</button>
+<button type="button" data-eq-preset="brillo">Brillo</button>
+</div>
+<div class="eqGrid">
+<label>Graves <input type="range" id="eqBass" min="-12" max="12" step="1" value="0"><output id="eqBassVal">0 dB</output></label>
+<label>Medios <input type="range" id="eqMid" min="-12" max="12" step="1" value="0"><output id="eqMidVal">0 dB</output></label>
+<label>Agudos <input type="range" id="eqTreble" min="-12" max="12" step="1" value="0"><output id="eqTrebleVal">0 dB</output></label>
+</div>
 <h3>Actividad en este dispositivo</h3>
 <p class="m">Solo se guarda en este dispositivo.</p>
 <div id="activitySummary" class="m"></div>
@@ -415,7 +482,7 @@ html[data-theme=light] .lyrics p.on{color:#fff}
 <div class="row linkRow"><input type="text" id="q" aria-label="Pegar link de canción" placeholder="O pega un link de Spotify, YouTube o SoundCloud"><button id="add">Añadir link</button></div>
 <details class="bulkBox"><summary>Pegar varias canciones o links</summary>
 <textarea id="bulk" aria-label="Varias canciones o enlaces" placeholder="Una por línea:&#10;Zoé - Vía Láctea&#10;https://open.spotify.com/track/...&#10;https://music.youtube.com/watch?v=..."></textarea>
-<div class="row"><button class="pri" id="importBulk">Añadir canciones</button><span class="m">Hasta 20 por vez.</span></div></details>
+<div class="row"><button class="pri" id="importBulk">Añadir canciones</button><label for="importFile" style="padding:11px 16px;border-radius:999px;cursor:pointer;border:1px solid var(--line)">Importar archivo</label><input type="file" id="importFile" accept=".txt,.csv,.m3u,.m3u8,text/plain" hidden><span class="m">Hasta 20 por vez. También puedes pegar una playlist pública de YouTube.</span></div></details>
 </section>
 <section class="panel emptyState homeView" id="emptyState"><h2>Agrega una canción para empezar a armar tu sesión</h2><p class="m">Busca por nombre o pega un link. Cuando tengas tus gustos, crea tu playlist.</p></section>
 <section class="panel homeView" id="tastePanel"><h2>Mis gustos <span class="m" id="tasteCount"></span></h2><div id="tasteList"></div></section>
@@ -439,6 +506,7 @@ html[data-theme=light] .lyrics p.on{color:#fff}
 <div class="tabs"><button id="tabVideo" class="sel">Video</button><button id="tabLyrics">Letra</button></div>
 <div id="lyricsPanel" hidden></div>
 <div class="progress"><span id="timeNow">0:00</span><input type="range" id="seek" min="0" max="100" value="0" aria-label="Progreso"><span id="timeEnd">0:00</span></div>
+<div class="playerPresets" aria-label="Tema rápido del reproductor"><button type="button" data-player-preset="cristal">Cristal</button><button type="button" data-player-preset="portada">Portada</button><button type="button" data-player-preset="letra">Letra</button><button type="button" data-player-preset="minimal">Minimal</button><button type="button" data-player-preset="neon">Neón</button></div>
 <div class="controls"><button type="button" id="prevSong" aria-label="Anterior"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6h2v12H6zm3.5 6 8.5 6V6z"/></svg></button><button type="button" id="togglePlay" class="pri" aria-label="Reproducir o pausar"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></button><button type="button" id="nextSong" aria-label="Siguiente"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 6h2v12h-2zM6 18l8.5-6L6 6z"/></svg></button></div>
 </section>
 <p class="m homeView" id="msg" role="status">Agrega una canción para empezar a armar tu sesión.</p>
@@ -502,7 +570,68 @@ document.addEventListener('DOMContentLoaded',()=>{
  $('auroraMotionToggle').checked=auroraMotion;
  $('auroraMotionToggle').onchange=e=>{
   document.documentElement.classList.toggle('aurora-static',!e.target.checked);
-  localStorage.ltAuroraMotion=e.target.checked?'moving':'static'}});
+  localStorage.ltAuroraMotion=e.target.checked?'moving':'static'};
+ initPlayerStudio();initAudioLab();});
+
+function applyPlayerPreset(name){
+ const valid=['cristal','portada','letra','minimal','neon'];
+ if(!valid.includes(name))name='cristal';
+ document.documentElement.dataset.playerPreset=name;
+ localStorage.ltPlayerPreset=name;
+ document.querySelectorAll('[data-player-preset]').forEach(b=>b.classList.toggle('sel',b.dataset.playerPreset===name));
+ if(name==='letra'&&typeof currentSong!=='undefined'&&currentSong&&typeof setPlayerTab==='function')setPlayerTab('lyrics')}
+function initPlayerStudio(){
+ applyPlayerPreset(localStorage.ltPlayerPreset||'cristal');
+ document.querySelectorAll('[data-player-preset]').forEach(b=>b.onclick=()=>applyPlayerPreset(b.dataset.playerPreset));
+ let modules={};try{modules=JSON.parse(localStorage.ltModules||'{}')}catch{}
+ document.querySelectorAll('[data-module]').forEach(input=>{
+  const key=input.dataset.module;
+  input.checked=Boolean(modules[key]);
+  document.documentElement.classList.toggle('module-'+key,input.checked);
+  input.onchange=()=>{
+   modules[key]=input.checked;
+   document.documentElement.classList.toggle('module-'+key,input.checked);
+   localStorage.ltModules=JSON.stringify(modules)}})}
+let audioLab=null;
+function eqValues(){
+ let eq={bass:0,mid:0,treble:0};
+ try{eq={...eq,...JSON.parse(localStorage.ltEq||'{}')}}catch{}
+ return eq}
+function paintEq(){
+ const eq=eqValues();
+ [['eqBass',eq.bass],['eqMid',eq.mid],['eqTreble',eq.treble]].forEach(([id,value])=>{
+  const input=$(id);if(input)input.value=value;
+  const out=$(id+'Val');if(out)out.textContent=(value>0?'+':'')+value+' dB'});
+ if(audioLab){
+  audioLab.bass.gain.value=eq.bass;
+  audioLab.mid.gain.value=eq.mid;
+  audioLab.treble.gain.value=eq.treble}}
+function ensureAudioLab(){
+ const audio=$('offlineAudio');if(!audio)return;
+ try{
+  if(!audioLab){
+   const Ctx=window.AudioContext||window.webkitAudioContext;if(!Ctx)return;
+   const ctx=new Ctx();
+   const source=ctx.createMediaElementSource(audio);
+   const bass=ctx.createBiquadFilter();bass.type='lowshelf';bass.frequency.value=180;
+   const mid=ctx.createBiquadFilter();mid.type='peaking';mid.frequency.value=1000;mid.Q.value=.9;
+   const treble=ctx.createBiquadFilter();treble.type='highshelf';treble.frequency.value=5200;
+   const compressor=ctx.createDynamicsCompressor();
+   source.connect(bass);bass.connect(mid);mid.connect(treble);treble.connect(compressor);compressor.connect(ctx.destination);
+   audioLab={ctx,bass,mid,treble}}
+  if(audioLab.ctx.state==='suspended')audioLab.ctx.resume();
+  paintEq();
+ }catch{}}
+function initAudioLab(){
+ paintEq();
+ const save=()=>{
+  localStorage.ltEq=JSON.stringify({bass:+$('eqBass').value,mid:+$('eqMid').value,treble:+$('eqTreble').value});
+  paintEq()};
+ ['eqBass','eqMid','eqTreble'].forEach(id=>$(id).addEventListener('input',save));
+ const presets={plano:[0,0,0],graves:[7,1,2],voz:[-2,6,3],brillo:[1,2,8]};
+ document.querySelectorAll('[data-eq-preset]').forEach(b=>b.onclick=()=>{
+  const [bass,mid,treble]=presets[b.dataset.eqPreset]||[0,0,0];
+  localStorage.ltEq=JSON.stringify({bass,mid,treble});paintEq()})}
 let queue=[],qIndex=-1,currentSong,playerTab='video',ytPlayer,lyricsLines=[],lyricsFor,lyricsSynced=false,playToken=0,userPaused=false;
 let playbackBlocked=false,currentVideoId='',videoCandidates=[],candidateIndex=-1,lastVideoErrorAt=0,ytErrorHooked=false;
 try{Object.assign(st,JSON.parse(localStorage.lt||'{}'))}catch{}
@@ -935,13 +1064,46 @@ function deletePlaylistAndSongs(){
  st={likes:[],list:[],found:[],no:[]};tab='Playlist';current=undefined;queue=[];qIndex=-1;currentSong=undefined;lyricsLines=[];lyricsFor=undefined;
  playbackBlocked=true;currentVideoId='';videoCandidates=[];candidateIndex=-1;try{ytPlayer?.stopVideo()}catch{} $('player').hidden=true;$('miniPlayer').hidden=true;$('q').value='';$('bulk').value='';
  render();say('Playlist y canciones borradas. Añade una canción para empezar de nuevo.')}
+
+async function fetchJsonTimeout(url,ms=7000){
+ const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),ms);
+ try{const r=await fetch(url,{signal:ctl.signal});if(!r.ok)throw Error(r.status);return await r.json()}
+ finally{clearTimeout(timer)}}
+async function importYouTubePlaylist(url){
+ let u;try{u=new URL(url)}catch{return 0}
+ const id=u.searchParams.get('list');if(!id)return 0;
+ const invidious=['https://yt.chocolatemoo53.com','https://inv.nadeko.net','https://invidious.privacyredirect.com','https://invidious.nerdvpn.de'];
+ const piped=['https://pipedapi.kavin.rocks','https://pipedapi.adminforge.de','https://api.piped.yt'];
+ let entries=[];
+ for(const base of invidious){
+  try{
+   const data=await fetchJsonTimeout(base+'/api/v1/playlists/'+encodeURIComponent(id));
+   entries=(data.videos||[]).map(v=>({title:v.title,author:v.author||''})).filter(v=>v.title);
+   if(entries.length)break;
+  }catch{}}
+ if(!entries.length)for(const base of piped){
+  try{
+   const data=await fetchJsonTimeout(base+'/playlists/'+encodeURIComponent(id));
+   entries=(data.relatedStreams||[]).map(v=>({title:v.title,author:v.uploaderName||''})).filter(v=>v.title);
+   if(entries.length)break;
+  }catch{}}
+ let added=0;
+ for(const entry of entries.slice(0,20)){
+  const author=String(entry.author||'').replace(/ - Topic$|VEVO$/,'');
+  const s=await find((author?author+' ':'')+entry.title);
+  if(s&&like(s))added++}
+ return added}
 async function addText(text){
  const s=/^https?:/i.test(text)?await fromLink(text):await find(text);
  if(s)s._added=like(s);
  return s}
 async function add(){
  const text=$('q').value.trim();if(!text)return;
- if(isPlaylistLink(text))return say('Ese es un enlace de playlist completa y todavía no puedo leerla así. Pega canciones individuales o usa la conexión rápida para analizar tu cuenta.');
+ if(isPlaylistLink(text)){
+  say('Importando playlist pública…');
+  const added=await importYouTubePlaylist(text);
+  render();
+  return say(added?added+' canciones de la playlist se sumaron a tus gustos.':'No pude leer esa playlist así. Si es de Spotify, pega canciones individuales o usa la conexión rápida.')}
  say('Buscando…');
  const s=await addText(text);
  if(!s)return say('No la identifiqué. Escribe artista y título.');
@@ -954,11 +1116,11 @@ async function importBulk(){
  let added=0,playlists=0;
  try{
   for(const text of items){
-   if(isPlaylistLink(text)){playlists++;continue}
+   if(isPlaylistLink(text)){const n=await importYouTubePlaylist(text);added+=n;if(!n)playlists++;continue}
    const r=await addText(text);if(r?._added)added++}
   render();
   let msg=added?added+' canciones se sumaron a tus gustos sin iniciar sesión.':'No pude identificar esas canciones. Revisa los enlaces o escribe artista y título.';
-  if(playlists)msg+=' Los enlaces de playlist completa todavía no se pueden leer así.';
+  if(playlists)msg+=' Una playlist no se pudo leer; las de Spotify necesitan canciones individuales o conexión.';
   say(msg);if(added)$('bulk').value='';
  }finally{busy=false;$('importBulk').disabled=false}}
 const normText=x=>String(x||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
@@ -1185,7 +1347,7 @@ async function play(s,list){userPaused=false;playbackBlocked=true;currentVideoId
  $('playerImg').src=s.img||'';setDynamicColor(s.img);$('playerStatus').textContent='Buscando la canción completa…';
  $('miniPlayer').hidden=false;$('miniImg').src=s.img||'';$('miniTitle').textContent=s.t;$('miniArtist').textContent=s.a;setPlayIcon(false);
  $('lyricsPanel').innerHTML='<div class="lyrics"><p>Buscando la letra…</p></div>';
- setPlayIcon(false);setPlayerTab(playerTab);setMediaSession(s);render();
+ setPlayIcon(false);setPlayerTab(document.documentElement.dataset.playerPreset==='letra'?'lyrics':playerTab);setMediaSession(s);render();
  $('player').scrollIntoView({behavior:'smooth',block:'start'});
  loadYouTubeApi();
  const candidates=await Promise.race([findVideoCandidates(s),new Promise(resolve=>setTimeout(()=>resolve([]),10000))]);
@@ -1400,13 +1562,34 @@ function render(){
    const playAll=document.createElement('button');playAll.textContent='Reproducir playlist';playAll.className='pri';playAll.onclick=()=>play(st.list[0],st.list);
    const restart=document.createElement('button');restart.textContent='Reiniciar playlist';restart.onclick=restartPlaylist;
    const remove=document.createElement('button');remove.textContent='Borrar playlist y canciones';remove.onclick=deletePlaylistAndSongs;
-   controls.append(playAll,restart,remove);v.append(controls,rows(st.list));
+   const exportList=document.createElement('button');exportList.textContent='Exportar lista';
+   exportList.onclick=()=>{
+    const text=st.list.map(s=>s.a+' - '+s.t).join('\n');
+    const a=document.createElement('a');
+    a.href=URL.createObjectURL(new Blob([text],{type:'text/plain'}));
+    a.download='listening-top-playlist.txt';a.click();
+    setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
+   controls.append(playAll,restart,exportList,remove);v.append(controls,rows(st.list));
   }else v.append('Tu playlist aparecerá aquí.')}
  else if(tab==='Explorar'){const b=document.createElement('button');b.textContent='Descubrir artistas nuevos';b.className='pri';b.onclick=()=>run(true);v.append(b,rows(st.found))}
  else{const t=taste();v.innerHTML=t.slice(0,6).map(x=>{const p=Math.round(x.n/st.likes.length*100);return `<p>${esc(x.name)} <span class="m">${p}%</span></p><div class="meter"><i style="width:${p}%"></i></div>`}).join('');
   if(t.length){const mins=st.likes.reduce((n,s)=>n+s.sec,0)/st.likes.length/60;v.insertAdjacentHTML('beforeend',`<div class="row"><span class="chip">${t.length} artistas</span><span class="chip">canciones de ${mins.toFixed(1)} min en promedio</span></div>`)}
   v.append(rows(st.likes))}}
-$('add').onclick=add;$('q').onkeydown=e=>{if(e.key==='Enter')add()};$('importBulk').onclick=importBulk;$('make').onclick=async()=>{if($('bulk').value.trim())await importBulk();run(false)};
+$('add').onclick=add;$('q').onkeydown=e=>{if(e.key==='Enter')add()};$('importBulk').onclick=importBulk;
+$('importFile').addEventListener('change',async e=>{
+ const file=e.target.files[0];e.target.value='';if(!file)return;
+ try{
+  const text=await file.text();
+  const lines=text.split(/\r?\n/).map(line=>{
+   line=line.trim();
+   if(line.startsWith('#EXTINF:'))return line.slice(line.indexOf(',')+1).trim();
+   if(line.startsWith('#'))return '';
+   return line.replace(/^"|"$/g,'')}).filter(Boolean).slice(0,20);
+  if(!lines.length)return say('No encontré canciones en ese archivo.');
+  $('bulk').value=lines.join('\n');
+  document.querySelector('details.bulkBox').open=true;
+  await importBulk();
+ }catch{say('No pude leer ese archivo.')}});$('make').onclick=async()=>{if($('bulk').value.trim())await importBulk();run(false)};
 $('len').oninput=()=>$('lenTxt').textContent=$('len').value+' min';
 async function load(src,items){say('Analizando tu cuenta…');let n=0;for(const [t,a] of items.slice(0,20)){const s=await find(a+' '+t);if(s){like(s);n++}}render();say(n?n+' canciones de tu cuenta se sumaron a tus gustos.':'Conecté tu cuenta, pero no encontré canciones para analizar.')}
 async function api(url,token){const r=await fetch(url,{headers:{Authorization:'Bearer '+token}});if(!r.ok)throw Error('Error '+r.status);return r.json()}
@@ -1537,7 +1720,7 @@ async function renderOffline(){
    playBtn.onclick=()=>{
     const audio=$('offlineAudio');
     if(audio.dataset.url)URL.revokeObjectURL(audio.dataset.url);
-    audio.src=URL.createObjectURL(song.blob);audio.dataset.url=audio.src;audio.hidden=false;audio.play()};
+    audio.src=URL.createObjectURL(song.blob);audio.dataset.url=audio.src;audio.hidden=false;ensureAudioLab();audio.play().catch(()=>{})};
    const delBtn=document.createElement('button');delBtn.textContent='Borrar';
    delBtn.onclick=async()=>{await offlineTx('readwrite',store=>store.delete(song.id));renderOffline()};
    row.append(playBtn,delBtn);list.append(row)});
