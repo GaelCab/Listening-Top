@@ -6,8 +6,9 @@
 *{box-sizing:border-box}body{margin:0;background:#0b0712;color:#f4effc;font-family:'Bricolage Grotesque',system-ui,sans-serif;padding-bottom:220px}
 body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:9;box-shadow:inset 0 0 70px 8px #8b3df680}
 main{max-width:760px;margin:auto;padding:30px 18px}h1{font-size:clamp(2.4rem,11vw,4.2rem);line-height:.95;letter-spacing:-.05em;margin:0 0 20px}h1 em{color:#b98cff;font-style:normal}
-input,button{font:inherit;color:inherit;border-radius:12px;border:1px solid #ffffff1f;background:#ffffff0d;padding:11px 15px}button{cursor:pointer;transition:transform .15s,background .2s}button:active{transform:scale(.95)}
+input,button,textarea{font:inherit;color:inherit;border-radius:12px;border:1px solid #ffffff1f;background:#ffffff0d;padding:11px 15px}button{cursor:pointer;transition:transform .15s,background .2s}button:active{transform:scale(.95)}button:disabled{cursor:wait;opacity:.6}
 .pri,.sel{background:#8b3df6;border-color:#8b3df6;font-weight:700}.row{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0;align-items:center}.row input[type=text]{flex:1;min-width:0}
+.panel{border:1px solid #ffffff1a;border-radius:20px;padding:16px;margin:16px 0;background:#ffffff08}.panel h2{font-size:1.25rem;margin:0 0 6px}.panel p{margin:6px 0}.panel textarea{width:100%;resize:vertical;min-height:96px}
 input[type=range]{flex:1;accent-color:#a66bff;padding:0}.m{color:#a99dbd;font-size:.85rem}
 nav{display:flex;gap:6px;margin:26px 0 10px;border-bottom:1px solid #ffffff1a}nav button{border:0;background:none;border-radius:0;border-bottom:3px solid transparent}nav .sel{border-color:#a66bff;background:none}
 .song{display:flex;gap:12px;align-items:center;padding:9px;border-radius:16px;animation:in .35s both}.song:hover,.song.on{background:#8b3df626}@keyframes in{from{opacity:0;transform:translateY(8px)}}
@@ -17,15 +18,28 @@ nav{display:flex;gap:6px;margin:26px 0 10px;border-bottom:1px solid #ffffff1a}na
 @media(prefers-reduced-motion:reduce){*{animation:none!important}}
 </style></head><body><main>
 <h1>Tu música,<br><em>a tu medida.</em></h1>
+<section class="panel" aria-labelledby="noLoginTitle">
+<h2 id="noLoginTitle">Sin iniciar sesión</h2>
+<p class="m">Pega canciones que te gusten y analizamos tus gustos sin entrar a tu cuenta. Con solo tu usuario no podemos ver tu top ni tus “Me gusta”, porque son datos privados.</p>
 <div class="row"><input type="text" id="q" aria-label="Canción" placeholder="Artista - canción, o un link"><button class="pri" id="add">Añadir</button></div>
+<textarea id="bulk" aria-label="Varias canciones o enlaces" placeholder="O pega varias, una por línea:&#10;Zoé - Vía Láctea&#10;https://open.spotify.com/track/...&#10;https://music.youtube.com/watch?v=..."></textarea>
+<div class="row"><button class="pri" id="importBulk">Analizar sin iniciar sesión</button><span class="m">Hasta 20 canciones por vez.</span></div>
+</section>
 <div class="row"><label for="len">Duración</label><input type="range" id="len" min="10" max="120" step="5" value="30"><strong id="lenTxt">30 min</strong></div>
-<div class="row"><button class="pri" id="make">Crear playlist</button><button id="cs">Conectar Spotify</button><button id="cy">Conectar YouTube</button></div>
+<div class="row"><button class="pri" id="make">Crear playlist</button></div>
+<section class="panel" aria-labelledby="connectTitle">
+<h2 id="connectTitle">Conexión rápida (opcional)</h2>
+<p class="m">Conecta solo si quieres un análisis más preciso. Es de solo lectura, autorizas en Spotify o Google y nunca escribes tu contraseña aquí.</p>
+<div class="row"><button id="cs">Conectar Spotify</button><button id="cy">Conectar YouTube</button></div>
+</section>
 <p class="m" id="msg" role="status">Añade al menos una canción que te guste.</p>
 <nav id="nav"></nav><div id="view"></div>
 </main><div id="dock" hidden></div>
 <script src="https://accounts.google.com/gsi/client" async></script>
 <script>
-// PEGA AQUÍ TUS CLIENT ID (son públicos; nunca pegues un client secret)
+// Conexión rápida opcional: pega aquí los Client ID públicos de Listening Top.
+// Nunca pegues un client secret. En Spotify registra como Redirect URI la URL
+// exacta de esta página; en Google registra su origen como JavaScript origin.
 const SPOTIFY_ID='';
 const GOOGLE_ID='';
 const $=id=>document.getElementById(id),say=t=>$('msg').textContent=t,REDIRECT=location.origin+location.pathname;
@@ -40,12 +54,18 @@ function dz(path,params={}){return new Promise(done=>{
  s.src='https://api.deezer.com/'+path+'?'+new URLSearchParams({...params,output:'jsonp',callback:f});document.body.append(s)})}
 const song=r=>({id:r.id,t:r.title_short||r.title,a:r.artist.name,aid:r.artist.id,img:r.album?.cover_medium,preview:r.preview,sec:r.duration,pop:r.rank});
 async function find(text){return (await dz('search',{q:text.replace(/ - /g,' '),limit:1})).data?.map(song)[0]}
+function isPlaylistLink(text){
+ let u;try{u=new URL(text)}catch{return false}
+ const h=u.hostname.replace(/^(www|m|music)\./,'');
+ return h==='open.spotify.com'&&u.pathname.includes('/playlist/')||
+  (h==='youtube.com'||h==='youtu.be')&&u.searchParams.has('list')&&!u.searchParams.has('v')}
 async function fromLink(url){
  let u;try{u=new URL(url)}catch{return}
  const h=u.hostname.replace(/^(www|m|music)\./,'');
- if(!['youtu.be','youtube.com','open.spotify.com'].includes(h))return;
+ if(isPlaylistLink(url)||!['youtu.be','youtube.com','open.spotify.com','soundcloud.com'].includes(h))return;
  const base=h==='open.spotify.com'?'https://open.spotify.com/oembed?url=':'https://noembed.com/embed?url=';
  try{const j=await (await fetch(base+encodeURIComponent(url))).json();
+  if(!j.title)return;
   const t=j.title.replace(/[(\[][^)\]]*[)\]]/g,'').split('|')[0];
   const a=h==='open.spotify.com'||t.includes(' - ')?'':(j.author_name||'').replace(/ - Topic$|VEVO$/,'');
   return await find(a+' '+t)}catch{}}
@@ -84,11 +104,32 @@ async function run(explore){
   const got=Math.round((explore?st.found:st.list).reduce((n,s)=>n+s.sec,0)/60);
   say(pool.length?'Listo: '+got+' minutos de música.':'No hubo resultados. Revisa tu conexión o añade otra canción.');render()
  }finally{busy=false}}
-async function add(){
- const text=$('q').value.trim();if(!text)return;say('Buscando…');
+async function addText(text){
  const s=/^https?:/i.test(text)?await fromLink(text):await find(text);
+ if(s)like(s);
+ return s}
+async function add(){
+ const text=$('q').value.trim();if(!text)return;
+ if(isPlaylistLink(text))return say('Ese es un enlace de playlist completa y todavía no puedo leerla así. Pega canciones individuales o usa la conexión rápida para analizar tu cuenta.');
+ say('Buscando…');
+ const s=await addText(text);
  if(!s)return say('No la identifiqué. Escribe artista y título.');
- like(s);$('q').value='';say('Añadida: '+s.t+' de '+s.a);render()}
+ $('q').value='';say('Añadida: '+s.t+' de '+s.a);render()}
+async function importBulk(){
+ if(busy)return;
+ const items=$('bulk').value.split(/[\n;]+/).map(x=>x.trim()).filter(Boolean).slice(0,20);
+ if(!items.length)return say('Pega al menos una canción o un enlace.');
+ busy=true;$('importBulk').disabled=true;say('Analizando sin iniciar sesión…');
+ let added=0,playlists=0;
+ try{
+  for(const text of items){
+   if(isPlaylistLink(text)){playlists++;continue}
+   if(await addText(text))added++}
+  render();
+  let msg=added?added+' canciones se sumaron a tus gustos sin iniciar sesión.':'No pude identificar esas canciones. Revisa los enlaces o escribe artista y título.';
+  if(playlists)msg+=' Los enlaces de playlist completa todavía no se pueden leer así.';
+  say(msg);if(added)$('bulk').value='';
+ }finally{busy=false;$('importBulk').disabled=false}}
 async function play(s,queue){
  current=s.id;$('dock').hidden=false;
  $('dock').innerHTML=`<strong>${esc(s.t)}</strong> <span class="m">${esc(s.a)}</span><audio controls autoplay></audio>`;
@@ -109,13 +150,13 @@ function render(){
  else{const t=taste();v.innerHTML=t.slice(0,6).map(x=>{const p=Math.round(x.n/st.likes.length*100);return `<p>${esc(x.name)} <span class="m">${p}%</span></p><div class="meter"><i style="width:${p}%"></i></div>`}).join('');
   if(t.length){const mins=st.likes.reduce((n,s)=>n+s.sec,0)/st.likes.length/60;v.insertAdjacentHTML('beforeend',`<div class="row"><span class="chip">${t.length} artistas</span><span class="chip">canciones de ${mins.toFixed(1)} min en promedio</span></div>`)}
   v.append(rows(st.likes))}}
-$('add').onclick=add;$('q').onkeydown=e=>{if(e.key==='Enter')add()};$('make').onclick=()=>run(false);
+$('add').onclick=add;$('q').onkeydown=e=>{if(e.key==='Enter')add()};$('importBulk').onclick=importBulk;$('make').onclick=()=>run(false);
 $('len').oninput=()=>$('lenTxt').textContent=$('len').value+' min';
-async function load(src,items){say('Analizando tu cuenta…');let n=0;for(const [t,a] of items.slice(0,20)){const s=await find(a+' '+t);if(s){like(s);n++}}render();say(n+' canciones de tu cuenta se sumaron a tus gustos.')}
+async function load(src,items){say('Analizando tu cuenta…');let n=0;for(const [t,a] of items.slice(0,20)){const s=await find(a+' '+t);if(s){like(s);n++}}render();say(n?n+' canciones de tu cuenta se sumaron a tus gustos.':'Conecté tu cuenta, pero no encontré canciones para analizar.')}
 async function api(url,token){const r=await fetch(url,{headers:{Authorization:'Bearer '+token}});if(!r.ok)throw Error('Error '+r.status);return r.json()}
 const b64=u=>btoa(String.fromCharCode(...u)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=/g,'');
 $('cs').onclick=async()=>{
- if(!SPOTIFY_ID)return say('Falta configurar SPOTIFY_ID en index.html.');
+ if(!SPOTIFY_ID)return say('La conexión rápida con Spotify todavía no está configurada en Listening Top. Mientras tanto puedes usar el modo sin iniciar sesión.');
  const v=b64(crypto.getRandomValues(new Uint8Array(48))),state=b64(crypto.getRandomValues(new Uint8Array(12)));
  sessionStorage.v=v;sessionStorage.state=state;
  const c=b64(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(v))));
@@ -126,17 +167,19 @@ async function finishSpotify(){
  history.replaceState(null,'',REDIRECT);
  try{
   const r=await fetch('https://accounts.spotify.com/api/token',{method:'POST',body:new URLSearchParams({client_id:SPOTIFY_ID,grant_type:'authorization_code',code,redirect_uri:REDIRECT,code_verifier:sessionStorage.v})});
-  const {access_token}=await r.json();
+  const {access_token,error}=await r.json();
+  if(!access_token)throw Error(error||'Spotify no autorizó la conexión.');
   const j=await api('https://api.spotify.com/v1/me/top/tracks?limit=50',access_token);
-  load('s',j.items.map(t=>[t.name,t.artists[0].name]));
+  await load('s',(j.items||[]).map(t=>[t.name,t.artists[0].name]));
  }catch(e){say('No se pudo conectar Spotify. '+e.message)}}
 $('cy').onclick=()=>{
- if(!GOOGLE_ID)return say('Falta configurar GOOGLE_ID en index.html.');
+ if(!GOOGLE_ID)return say('La conexión rápida con YouTube todavía no está configurada en Listening Top. Mientras tanto puedes usar el modo sin iniciar sesión.');
  if(!window.google)return say('Google aún está cargando, intenta de nuevo.');
  google.accounts.oauth2.initTokenClient({client_id:GOOGLE_ID,scope:'https://www.googleapis.com/auth/youtube.readonly',callback:async t=>{
   try{
+   if(!t.access_token)throw Error(t.error||'Google no autorizó la conexión.');
    const j=await api('https://www.googleapis.com/youtube/v3/videos?part=snippet&myRating=like&maxResults=50',t.access_token);
-   load('y',j.items.filter(v=>v.snippet.categoryId==='10').map(v=>[v.snippet.title,v.snippet.channelTitle.replace(/ - Topic$|VEVO$/,'')]));
+   await load('y',(j.items||[]).filter(v=>v.snippet.categoryId==='10').map(v=>[v.snippet.title,v.snippet.channelTitle.replace(/ - Topic$|VEVO$/,'')]));
   }catch(e){say('No se pudo conectar YouTube. '+e.message)}
  }}).requestAccessToken()};
 render();finishSpotify();
