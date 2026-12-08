@@ -1387,7 +1387,10 @@ async function play(s,list){userPaused=false;playbackBlocked=true;currentVideoId
  if(ytPlayer?.loadVideoById){
   if(!ytErrorHooked&&ytPlayer.addEventListener){try{ytPlayer.addEventListener('onError',()=>window.__ltHandleVideoError?.());ytErrorHooked=true}catch{}}
   tryCandidate();
- }else ytPlayer=new YT.Player('ytBox',{videoId:currentVideoId,playerVars:{autoplay:1,mute:1,rel:0,playsinline:1},events:{
+ }else{
+  const cand=videoCandidates[candidateIndex];
+  if(cand)$('playerStatus').innerHTML='Video exacto: '+esc(cand.title||s.t)+' · <a href="https://www.youtube.com/watch?v='+esc(cand.videoId)+'" target="_blank" rel="noopener">Abrir en YouTube</a>';
+  ytPlayer=new YT.Player('ytBox',{videoId:currentVideoId,playerVars:{autoplay:1,mute:1,rel:0,playsinline:1},events:{
   onReady:e=>{try{e.target.mute()}catch{} e.target.playVideo();[350,1000,2200,4500].forEach(ms=>setTimeout(startVideo,ms))},
   onError:()=>window.__ltHandleVideoError?.(),
   onStateChange:e=>{
@@ -1395,7 +1398,7 @@ async function play(s,list){userPaused=false;playbackBlocked=true;currentVideoId
    if(e.data===1&&!playbackBlocked){userPaused=false;try{ytPlayer.unMute?.();ytPlayer.setVolume?.(100)}catch{}}
    if(e.data===2&&!playbackBlocked&&currentVideoId&&playbackTime()>1)userPaused=true;
    if('mediaSession' in navigator)navigator.mediaSession.playbackState=e.data===1&&!playbackBlocked?'playing':'paused';
-   if(e.data===0&&!playbackBlocked&&currentVideoId)nextSong(1)}}})}
+   if(e.data===0&&!playbackBlocked&&currentVideoId)nextSong(1)}}})}}
 function parseSynced(text){
  return text.split('\n').map(line=>{
   const m=line.match(/^\[(\d+):(\d+(?:\.\d+)?)\]\s?(.*)$/);
