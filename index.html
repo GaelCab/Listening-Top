@@ -1216,8 +1216,8 @@ document.addEventListener('keydown',e=>{
 function togglePlayback(){
  if(playbackBlocked||!currentVideoId)return;
  try{
-  if(ytPlayer?.getPlayerState?.()===1){userPaused=true;ytPlayer.pauseVideo()}
-  else{userPaused=false;try{ytPlayer?.unMute?.();ytPlayer?.setVolume?.(100)}catch{} ytPlayer?.playVideo?.()}
+  if(!userPaused){userPaused=true;setPlayIcon(false);ytPlayer.pauseVideo()}
+  else{userPaused=false;setPlayIcon(true);try{ytPlayer?.unMute?.();ytPlayer?.setVolume?.(100)}catch{} ytPlayer?.playVideo?.()}
  }catch{}}
 setInterval(()=>{
  if(!currentSong||userPaused||playbackBlocked||!currentVideoId)return;
