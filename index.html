@@ -862,7 +862,7 @@ async function fetchJson(url,options={},timeout=8000){
  finally{clearTimeout(timer)}}
 async function findVideoCandidates(s){
  if(String(s.id).startsWith('youtube:')&&s.ytOriginal)return [{videoId:s.ytOriginal,title:s.t}];
- if(Array.isArray(s.ytCandidatesV7)&&s.ytCandidatesV7.length)return s.ytCandidatesV7;
+ if(Array.isArray(s.ytCandidatesV8)&&s.ytCandidatesV8.length)return s.ytCandidatesV8;
  const artists=[...new Set(String(s.artists||s.a).split(',').map(x=>x.trim()).filter(Boolean))];
  const mainArtist=cleanArtist(artists[0]||s.a),title=cleanTitle(s.t);
  const aliasArtist=mainArtist.replace(/\d+$/,'').trim();
@@ -949,8 +949,8 @@ async function findVideoCandidates(s){
    else if(diff>25)score-=120;
   }
   return {...x,score,exactTitle,exactArtist,titleRatio,allTitleWords}}).sort((a,b)=>b.score-a.score);
- const candidates=scored.filter(x=>(x.exactTitle&&x.exactArtist)||(x.exactArtist&&x.titleRatio>=.88)||(x.exactTitle&&x.score>=1200)||(x.exactTitle&&s.sec&&x.lengthSeconds&&Math.abs(x.lengthSeconds-s.sec)<=3)).slice(0,4).map(x=>({videoId:x.videoId,title:x.title}));
- if(candidates.length){s.ytCandidatesV7=candidates;s.ytExactV5=candidates[0].videoId;s.ytTitle=candidates[0].title;return candidates}
+ const candidates=scored.filter(x=>x.exactArtist&&(x.exactTitle||x.titleRatio>=.88||x.allTitleWords)).slice(0,4).map(x=>({videoId:x.videoId,title:x.title}));
+ if(candidates.length){s.ytCandidatesV8=candidates;s.ytExactV5=candidates[0].videoId;s.ytTitle=candidates[0].title;return candidates}
  return []}
 async function findVideo(s){const c=await findVideoCandidates(s);return c[0]?.videoId||''}
 function loadYouTubeApi(){
