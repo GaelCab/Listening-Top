@@ -846,6 +846,9 @@ let suggestionTimer,suggestionToken=0,suggestionItems=[],suggestionIndex=-1;
 function closeSuggestions(){
  $('suggestions').hidden=true;$('suggestions').innerHTML='';
  $('searchQ').setAttribute('aria-expanded','false');suggestionItems=[];suggestionIndex=-1}
+function spaceForSuggestions(){const box=$('suggestions'),row=document.querySelector('.linkRow');if(!box||!row)return;row.style.marginTop=box.hidden?'':(box.offsetHeight+8)+'px'}
+new MutationObserver(spaceForSuggestions).observe($('suggestions'),{attributes:true,childList:true,subtree:true});
+window.addEventListener('resize',spaceForSuggestions);
 function chooseSuggestion(s){
  try{const recent=JSON.parse(localStorage.ltRecentSearches||'[]');localStorage.ltRecentSearches=JSON.stringify([s.t+' · '+s.a,...recent.filter(x=>x!==s.t+' · '+s.a)].slice(0,6))}catch{}
  const wasNew=like(s);$('searchQ').value='';closeSuggestions();render();
@@ -950,7 +953,11 @@ function taste(){const m=new Map();st.likes.forEach(s=>{const x=m.get(s.aid)||{i
 async function candidates(explore){
  // Todos los artistas semilla cuentan, también el que solo tiene una canción:
  // si no, un género minoritario (ej. un rap entre puro rock) quedaba fuera.
- const mine=taste().slice(0,12),known=new Set(st.likes.map(s=>s.aid)),pool=new Map();
+ const allTaste=taste();
+ // Semillas: minoritarios primero + mayoritarios, sin que un género con
+ // una sola canción (ej. recién agregado) quede fuera de la mezcla.
+ const mine=[...new Map([...allTaste.slice().sort((a,b)=>a.n-b.n).slice(0,8),...allTaste.slice(0,8)].map(x=>[compactSearch(x.name),x])).values()],
+ known=new Set(st.likes.map(s=>s.aid)),pool=new Map();
  const pop=st.likes.reduce((n,s)=>n+(s.pop||0),0)/Math.max(1,st.likes.length);
  const seeds=[];
  await Promise.all(mine.map(async art=>{
@@ -976,7 +983,7 @@ async function candidates(explore){
   rel.forEach((r,i)=>{if(!explore||!known.has(r.id))addSource(r.id,seed,.85-i*.04)})}));
  // Segundo salto: artistas que aparecen cerca de dos gustos distintos
  // (ej. rap y rock) aunque no sean relacionados directos de ambos.
- await Promise.all(seeds.flatMap(seed=>(firstHop.get(seed.name)||[]).slice(0,3).map(async rel=>{
+ await Promise.all(seeds.slice(0,12).flatMap(seed=>(firstHop.get(seed.name)||[]).slice(0,3).map(async rel=>{
   const rel2=(await dz('artist/'+rel.id+'/related',{limit:12})).data||[];
   rel2.forEach((r,i)=>{if(!explore||!known.has(r.id))addSource(r.id,seed,.55-i*.02)})})));
  const chosen=[...sources.values()]
@@ -1293,6 +1300,8 @@ async function findVideoCandidates(s){
   if(/lyric video|video con letra|\bletra\b/.test(normText(rawTitle)))score-=260;
   if(/\baudio\b/.test(normText(rawTitle)))score-=80;
   if(/cover|karaoke|tribute|reaction|reaccion|sped up|slowed|remix|nightcore/.test(normText(rawTitle)))score-=250;
+  const wrongRecording=/\b(instrumental|karaoke|backing track)\b/.test(normText(rawTitle))&&!/\b(instrumental|karaoke|backing track)\b/.test(normText(title));
+  if(wrongRecording)score-=5000;
   const wantLive=/\b(live|en vivo|concierto|unplugged)\b/.test(normText(title));
   if(/live|en vivo|concert|concierto|unplugged|session|sesion/.test(normText(rawTitle)))score-=wantLive?180:450;
   if(x.lengthSeconds&&s.sec){
@@ -1303,8 +1312,8 @@ async function findVideoCandidates(s){
    else if(diff>45)score-=260;
    else if(diff>25)score-=120;
   }
-  return {...x,score,exactTitle,exactArtist,titleRatio,allTitleWords}}).sort((a,b)=>b.score-a.score);
- const candidates=scored.filter(x=>x.exactArtist&&(x.exactTitle||x.titleRatio>=.88||x.allTitleWords)).slice(0,4).map(x=>({videoId:x.videoId,title:x.title}));
+  return {...x,score,exactTitle,exactArtist,titleRatio,allTitleWords,wrongRecording}}).sort((a,b)=>b.score-a.score);
+ const candidates=scored.filter(x=>!x.wrongRecording&&x.exactArtist&&(x.exactTitle||x.titleRatio>=.88||x.allTitleWords)).slice(0,4).map(x=>({videoId:x.videoId,title:x.title}));
  if(candidates.length){s.ytCandidatesV9=candidates;s.ytExactV5=candidates[0].videoId;s.ytTitle=candidates[0].title;return candidates}
  return []}
 async function findVideo(s){const c=await findVideoCandidates(s);return c[0]?.videoId||''}
