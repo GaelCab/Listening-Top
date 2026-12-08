@@ -163,7 +163,11 @@ function dz(path,params={}){return new Promise(done=>{
  window[f]=end;s.onerror=()=>end({});
  s.src='https://api.deezer.com/'+path+'?'+new URLSearchParams({...params,output:'jsonp',callback:f});document.body.append(s)})}
 const song=r=>({id:r.id,t:r.title_short||r.title,full:r.title,a:r.artist.name,aid:r.artist.id,alb:r.album?.title||'',img:r.album?.cover_medium,preview:r.preview,sec:r.duration,pop:r.rank});
-const normSearch=t=>(t||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim();
+const normSearch=t=>{
+ let x=String(t||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+ const numbers={'noventa y cinco':'95','noventaicinco':'95','noventa y cuatro':'94','noventa y tres':'93','noventa y dos':'92','noventa y uno':'91','ochenta y cinco':'85','setenta y cinco':'75','sesenta y cinco':'65','cincuenta y cinco':'55','cuarenta y cinco':'45','treinta y cinco':'35','veinticinco':'25','veinte':'20','diecinueve':'19','dieciocho':'18','diecisiete':'17','dieciseis':'16','quince':'15','catorce':'14','trece':'13','doce':'12','once':'11','diez':'10','nueve':'9','ocho':'8','siete':'7','seis':'6','cinco':'5','cuatro':'4','tres':'3','dos':'2','uno':'1'};
+ for(const [word,digit] of Object.entries(numbers))x=x.replace(new RegExp('\\b'+word+'\\b','g'),digit);
+ return x.replace(/\b(ft|featuring|con)\b/g,'feat').replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim()};
 const compactSearch=t=>normSearch(t).replace(/ /g,'');
 function editRatio(a,b){
  if(!a||!b)return 0;
@@ -179,9 +183,17 @@ function scoreSearch(s,text){
  const q=normSearch(text),title=normSearch(s.t),full=normSearch(s.full||s.t);
  const artists=normSearch(s.artists||s.a),artist=normSearch(s.a);
  const parts=text.split(/\s+-\s+/).map(normSearch).filter(Boolean);
- const interpretations=parts.length>1
-  ? [{artist:parts[0],title:parts.slice(1).join(' ')},{artist:parts[parts.length-1],title:parts.slice(0,-1).join(' ')}]
-  : [{artist:'',title:q}];
+ let interpretations;
+ if(parts.length>1){
+  interpretations=[{artist:parts[0],title:parts.slice(1).join(' ')},{artist:parts[parts.length-1],title:parts.slice(0,-1).join(' ')}];
+ }else{
+  const words=q.split(' ').filter(Boolean);
+  interpretations=[{artist:'',title:q}];
+  for(let i=1;i<words.length;i++){
+   interpretations.push({artist:words.slice(0,i).join(' '),title:words.slice(i).join(' ')});
+   interpretations.push({title:words.slice(0,i).join(' '),artist:words.slice(i).join(' ')});
+  }
+ }
  let best=-Infinity;
  for(const want of interpretations){
   let score=0;
@@ -211,34 +223,81 @@ function scoreSearch(s,text){
  if(full.includes('feat')&&!q.includes('feat')&&!artists.includes(q))best-=5;
  best+=Math.min(14,Math.log10((s.pop||1)+1)*2);
  return best}
+const searchCache=new Map();
+function jsonp(url,params={}){
+ return new Promise(done=>{
+  const f='cb'+Math.random().toString(36).slice(2),script=document.createElement('script');
+  const end=r=>{clearTimeout(timer);window[f]=()=>{};script.remove();done(r)};
+  const timer=setTimeout(()=>end({}),7000);
+  window[f]=end;script.onerror=()=>end({});
+  script.src=url+'?'+new URLSearchParams({...params,callback:f});
+  document.body.append(script)})}
+async function itunesSongs(text){
+ const r=await jsonp('https://itunes.apple.com/search',{term:text,media:'music',entity:'song',limit:50,country:'MX'});
+ return (r.results||[]).map(x=>({
+  id:'itunes:'+x.trackId,t:x.trackName,full:x.trackName,a:x.artistName,artists:x.artistName,
+  aid:'itunes-artist:'+x.artistId,alb:x.collectionName||'',img:(x.artworkUrl100||'').replace('100x100','300x300'),
+  preview:x.previewUrl,sec:Math.round((x.trackTimeMillis||0)/1000),pop:0,source:'Apple Music'}))}
+async function youtubeSongs(text){
+ try{
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),6000);
+  const r=await fetch('https://yt.chocolatemoo53.com/api/v1/search?'+new URLSearchParams({q:text,type:'video',page:'1'}),{signal:controller.signal});
+  clearTimeout(timer);
+  if(!r.ok)return[];
+  return (await r.json()).filter(x=>x.type==='video'&&x.videoId&&x.lengthSeconds>45&&x.lengthSeconds<900).map(x=>{
+   const clean=String(x.title||'').replace(/\s*[\(\[][^\)\]]*(official|oficial|video|audio|lyrics|letra|visualizer)[^\)\]]*[\)\]]/gi,'').trim();
+   const split=clean.split(/\s+-\s+/);
+   const author=String(x.author||'').replace(/\s*-\s*Topic$/i,'').replace(/VEVO$/i,'').trim();
+   const artist=split.length>1?split[0].trim():author;
+   const title=split.length>1?split.slice(1).join(' - ').trim():clean;
+   return {id:'youtube:'+x.videoId,t:title,full:title,a:artist,artists:artist,aid:'youtube-artist:'+compactSearch(artist),
+    alb:'YouTube',img:x.videoThumbnails?.[0]?.url||'',preview:'',sec:x.lengthSeconds,pop:x.viewCount||0,
+    ytOriginal:x.videoId,source:'YouTube'}});
+ }catch{return[]}}
 async function searchSongs(text,limit=8){
- const clean=text.trim(),parts=clean.split(/\s+-\s+/).filter(Boolean);
+ const clean=text.trim(),cacheKey=normSearch(clean)+'|'+limit;
+ if(searchCache.has(cacheKey))return searchCache.get(cacheKey);
+ const parts=clean.split(/\s+-\s+/).filter(Boolean);
  const queries=[clean.replace(/ - /g,' '),'"'+clean.replace(/ - /g,' ')+'"'];
  if(parts.length>1){
   queries.push('artist:"'+parts[0]+'" track:"'+parts.slice(1).join(' - ')+'"');
   queries.push('artist:"'+parts[parts.length-1]+'" track:"'+parts.slice(0,-1).join(' - ')+'"')}
- const batches=await Promise.all(queries.map(q=>
-  dz('search',{q,limit:50}).then(r=>r.data?.map(song)||[]).catch(()=>[])));
- const byId=new Map();
- batches.flat().forEach(s=>{if(!byId.has(s.id))byId.set(s.id,s)});
- let ranked=[...byId.values()]
-  .map(s=>({...s,artists:s.a,searchScore:scoreSearch(s,clean)}))
-  .sort((a,b)=>b.searchScore-a.searchScore);
- const enriched=await Promise.all(ranked.slice(0,12).map(async s=>{
+ const [deezerBatches,itunes,youtube]=await Promise.all([
+  Promise.all(queries.map(q=>dz('search',{q,limit:50}).then(r=>(r.data?.map(song)||[]).map(s=>({...s,source:'Deezer'}))).catch(()=>[]))),
+  itunesSongs(clean.replace(/ - /g,' ')).catch(()=>[]),
+  youtubeSongs(clean.replace(/ - /g,' ')).catch(()=>[])]);
+ const all=[...deezerBatches.flat(),...itunes,...youtube];
+ const groups=new Map();
+ for(const item of all){
+  const mainArtist=String(item.artists||item.a).split(',')[0];
+  const key=compactSearch(item.t)+'|'+compactSearch(mainArtist)+'|'+Math.round((item.sec||0)/5);
+  const group=groups.get(key)||[];
+  group.push(item);groups.set(key,group)}
+ const sourcePriority={'Deezer':3,'Apple Music':2,'YouTube':1};
+ let ranked=[...groups.values()].map(group=>{
+  group.sort((a,b)=>(sourcePriority[b.source]||0)-(sourcePriority[a.source]||0));
+  const base={...group[0]};
+  const sources=[...new Set(group.map(x=>x.source))];
+  base.artists=[...new Set(group.flatMap(x=>String(x.artists||x.a).split(',').map(y=>y.trim())))].join(', ');
+  base.alb=base.alb||group.find(x=>x.alb)?.alb||'';
+  base.img=base.img||group.find(x=>x.img)?.img||'';
+  base.sources=sources;
+  base.searchScore=scoreSearch(base,clean)+(sources.length-1)*45;
+  return base}).sort((a,b)=>b.searchScore-a.searchScore);
+ const deezerTop=ranked.filter(s=>s.source==='Deezer'&&typeof s.id==='number').slice(0,8);
+ const enriched=await Promise.all(deezerTop.map(async s=>{
   try{
    const detail=await dz('track/'+s.id,{});
    const names=(detail.contributors||[]).map(x=>x.name).filter(Boolean);
-   if(names.length)s={...s,artists:[...new Set(names)].join(', '),alb:s.alb||detail.album?.title||''};
+   if(names.length)s={...s,artists:[...new Set([...names,...String(s.artists||'').split(',').map(x=>x.trim())])].join(', '),alb:s.alb||detail.album?.title||''};
   }catch{}
-  return {...s,searchScore:scoreSearch(s,clean)}}));
- ranked=[...enriched,...ranked.slice(12)].sort((a,b)=>b.searchScore-a.searchScore);
- const seen=new Set(),best=ranked[0]?.searchScore||0;
- return ranked
-  .filter(s=>s.searchScore>=best-170)
-  .filter(s=>{
-   const key=compactSearch(s.t)+'|'+compactSearch(s.artists||s.a)+'|'+s.sec;
-   return !seen.has(key)&&seen.add(key)})
-  .slice(0,limit)}
+  return {...s,searchScore:scoreSearch(s,clean)+((s.sources?.length||1)-1)*45}}));
+ const enrichedIds=new Set(enriched.map(s=>s.id));
+ ranked=[...enriched,...ranked.filter(s=>!enrichedIds.has(s.id))].sort((a,b)=>b.searchScore-a.searchScore);
+ const best=ranked[0]?.searchScore||0;
+ const result=ranked.filter(s=>s.searchScore>=best-170).slice(0,limit);
+ searchCache.set(cacheKey,result);
+ return result}
 async function find(text){return (await searchSongs(text,1))[0]}
 let suggestionTimer,suggestionToken=0,suggestionItems=[],suggestionIndex=-1;
 function closeSuggestions(){
@@ -256,7 +315,7 @@ function renderSuggestions(items){
   const b=document.createElement('button');
   b.className='suggestion';b.type='button';b.setAttribute('role','option');
   const already=st.likes.some(x=>x.id===s.id);
-  b.innerHTML=`<img alt="" src="${esc(s.img||'')}"><span><strong>${esc(s.full||s.t)}</strong><br><small>${esc(s.artists||s.a)}${s.alb?' · '+esc(s.alb):''} · ${Math.floor(s.sec/60)}:${String(s.sec%60).padStart(2,'0')}${already?' · Ya está en tus gustos':''}</small></span><strong>+</strong>`;
+  b.innerHTML=`<img alt="" src="${esc(s.img||'')}"><span><strong>${esc(s.full||s.t)}</strong><br><small>${esc(s.artists||s.a)}${s.alb?' · '+esc(s.alb):''} · ${Math.floor(s.sec/60)}:${String(s.sec%60).padStart(2,'0')}${s.sources?.length?' · '+esc(s.sources.join(' + ')):''}${already?' · Ya está en tus gustos':''}</small></span><strong>+</strong>`;
   b.onmousedown=e=>e.preventDefault();
   b.onclick=()=>chooseSuggestion(s);
   box.append(b)});
@@ -264,6 +323,7 @@ function renderSuggestions(items){
 async function updateSuggestions(){
  const text=$('searchQ').value.trim(),token=++suggestionToken;
  if(text.length<2||/^https?:/i.test(text)){closeSuggestions();return}
+ const box=$('suggestions');box.innerHTML='<div class="m" style="padding:10px">Buscando la coincidencia exacta…</div>';box.hidden=false;$('searchQ').setAttribute('aria-expanded','true');
  try{
   const results=await searchSongs(text,8);
   if(token!==suggestionToken||$('searchQ').value.trim()!==text)return;
@@ -281,9 +341,11 @@ $('searchQ').addEventListener('keydown',e=>{
   suggestionIndex=(suggestionIndex+(e.key==='ArrowDown'?1:-1)+buttons.length)%buttons.length;
   buttons.forEach((b,i)=>b.classList.toggle('active',i===suggestionIndex));
   buttons[suggestionIndex].scrollIntoView({block:'nearest'});
- }else if(e.key==='Enter'&&suggestionIndex>=0&&suggestionItems[suggestionIndex]){
+ }else if(e.key==='Enter'){
   e.preventDefault();e.stopImmediatePropagation();
-  chooseSuggestion(suggestionItems[suggestionIndex])}});
+  const chosen=suggestionItems[suggestionIndex>=0?suggestionIndex:0];
+  if(chosen)chooseSuggestion(chosen);
+  else updateSuggestions()}});
 document.addEventListener('click',e=>{
  if(!e.target.closest('.searchWrap'))closeSuggestions()});
 function isPlaylistLink(text){
