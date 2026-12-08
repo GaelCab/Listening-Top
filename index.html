@@ -365,6 +365,18 @@ button:disabled{opacity:.55;transform:none}
  color:var(--text);font-weight:850;transform:scale(1.045);
  text-shadow:0 6px 28px color-mix(in srgb,var(--cover1,var(--dynamic)) 55%,transparent)}
 @media(max-width:700px){.lyrics{max-height:340px;padding:24px 20px}.lyrics p{font-size:1.22rem;margin:18px 0}}
+
+#lyricsPanel{position:relative}
+.lyrics{
+ position:relative;isolation:isolate;text-align:center;
+ background:linear-gradient(180deg,color-mix(in srgb,var(--cover1,var(--dynamic)) 46%,#000 54%),color-mix(in srgb,var(--cover2,var(--dynamic2)) 34%,#000 66%));
+ border:0;box-shadow:0 28px 64px rgba(0,0,0,.38),inset 0 1px 0 rgba(255,255,255,.35)}
+.lyrics::before{content:"";position:absolute;inset:0;z-index:-1;background:radial-gradient(90% 60% at 50% 0%,rgba(255,255,255,.28),transparent 60%)}
+.lyrics p{color:rgba(255,255,255,.42);transform-origin:center;padding:8px 14px;border-radius:18px}
+.lyrics p:hover{color:rgba(255,255,255,.78)}
+.lyrics p.on{color:#fff;background:rgba(255,255,255,.14);backdrop-filter:blur(10px);box-shadow:inset 0 1px 0 rgba(255,255,255,.4),0 14px 34px rgba(0,0,0,.22)}
+html[data-theme=light] .lyrics p{color:rgba(255,255,255,.48)}
+html[data-theme=light] .lyrics p.on{color:#fff}
 </style></head><body><main>
 <div class="topbar"><button type="button" id="openMenu" aria-label="Abrir menú" aria-expanded="false" aria-controls="sideMenu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v2H4zm0 5h16v2H4zm0 5h16v2H4z"/></svg></button><div><h1>Tu música,<br><em>a tu medida.</em></h1><p class="m">Mezcla y reordena canciones según tus gustos hasta llenar el tiempo que elijas.</p></div></div>
 <div id="menuOverlay" hidden></div>
@@ -1153,7 +1165,7 @@ async function lrclibLyrics(s){
    const r=await fetchJson('https://lrclib.net/api/get?'+new URLSearchParams(attempt),{headers});
    if(r.ok){const data=await r.json();if(data.syncedLyrics||data.plainLyrics)return data}
   }catch{}}
- const queries=[s.a+' '+s.t,cleanArtist(s.a)+' '+cleanTitle(s.t),mainArtist+' '+cleanTitle(s.t),cleanTitle(s.t)+' '+mainArtist,cleanTitle(s.t)];
+ const queries=[s.a+' '+s.t,cleanArtist(s.a)+' '+cleanTitle(s.t),mainArtist+' '+cleanTitle(s.t),cleanTitle(s.t)+' '+mainArtist,cleanTitle(s.t),s.t+' '+s.a];
  const seen=new Set(),all=[];
  for(const q of queries){
   try{
@@ -1171,20 +1183,21 @@ async function lrclibLyrics(s){
   return {...x,score}}).sort((x,y)=>y.score-x.score)[0]||null}
 async function captionLyrics(videoId){
  if(!videoId)return [];
- try{
-  const base='https://yt.chocolatemoo53.com';
+  const bases=['https://yt.chocolatemoo53.com','https://inv.nadeko.net','https://invidious.privacyredirect.com'];
+  for(const base of bases){try{
   const r=await fetchJson(base+'/api/v1/captions/'+encodeURIComponent(videoId));
-  if(!r.ok)return [];
+  if(!r.ok)continue;
   const captions=(await r.json()).captions||[];
   const chosen=captions.sort((x,y)=>{
    const score=c=>(/^es/.test(c.languageCode||c.language_code||'')?4:0)+(/^en/.test(c.languageCode||c.language_code||'')?2:0)-(/auto/i.test(c.label||'')?1:0);
    return score(y)-score(x)})[0];
-  if(!chosen)return [];
+  if(!chosen)continue;
   const url=chosen.url?.startsWith('http')?chosen.url:base+(chosen.url||'/api/v1/captions/'+encodeURIComponent(videoId)+'?label='+encodeURIComponent(chosen.label||''));
   const textResponse=await fetchJson(url);
-  if(!textResponse.ok)return [];
-  return parseVtt(await textResponse.text());
- }catch{return []}}
+  if(!textResponse.ok)continue;
+  const parsed=parseVtt(await textResponse.text());if(parsed.length)return parsed;
+  }catch{}}
+ return []}
 async function plainLyrics(s){
  const mainArtist=cleanArtist(s.a).split(/\s*(?:,|&| feat\.? | con )\s*/i)[0];
  const variants=[[cleanArtist(s.a),cleanTitle(s.t)],[mainArtist,cleanTitle(s.t)],[mainArtist,cleanTitle(s.full||s.t)]];
