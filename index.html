@@ -421,6 +421,7 @@ html.module-hide-status #playerStatus{display:none}
 <button type="button" data-menu="home">Inicio</button>
 <button type="button" data-menu="account">Mi cuenta</button>
 <button type="button" data-menu="stats">Estadísticas</button>
+<button type="button" data-menu="eq">Ecualizador</button>
 <button type="button" data-menu="offline">Sin conexión</button>
 <button type="button" data-menu="settings">Configuración</button>
 </nav>
@@ -451,22 +452,6 @@ html.module-hide-status #playerStatus{display:none}
 <label class="row"><input type="checkbox" data-module="lyrics-large"><span><strong>Letra grande</strong></span></label>
 <label class="row"><input type="checkbox" data-module="compact-controls"><span><strong>Controles compactos</strong></span></label>
 <label class="row"><input type="checkbox" data-module="hide-status"><span><strong>Ocultar estado del video</strong></span></label>
-</div>
-<h3>Audio Lab</h3>
-<p class="m">Ecualizador para tus archivos de <strong>Sin conexión</strong>. YouTube no permite procesar el audio de su reproductor incrustado, así que ahí no se aplica.</p>
-<div class="row" role="group" aria-label="Presets de ecualizador">
-<button type="button" data-eq-preset="plano">Plano</button>
-<button type="button" data-eq-preset="graves">Graves</button>
-<button type="button" data-eq-preset="voz">Voz</button>
-<button type="button" data-eq-preset="brillo">Brillo</button>
-<button type="button" data-eq-preset="rock">Rock</button>
-</div>
-<div class="eqGrid">
-<label>Graves <input type="range" data-eq-band="bass" min="-12" max="12" step="1" value="0"><output data-eq-out="bass">0 dB</output></label>
-<label>Medios graves <input type="range" data-eq-band="lowMid" min="-12" max="12" step="1" value="0"><output data-eq-out="lowMid">0 dB</output></label>
-<label>Medios <input type="range" data-eq-band="mid" min="-12" max="12" step="1" value="0"><output data-eq-out="mid">0 dB</output></label>
-<label>Medios agudos <input type="range" data-eq-band="highMid" min="-12" max="12" step="1" value="0"><output data-eq-out="highMid">0 dB</output></label>
-<label>Agudos <input type="range" data-eq-band="treble" min="-12" max="12" step="1" value="0"><output data-eq-out="treble">0 dB</output></label>
 </div>
 <button type="button" id="installApp" hidden>Instalar Listening Top como app</button>
 <p class="m" id="installHint">En Android también puedes usar el menú del navegador y tocar “Instalar app” o “Añadir a pantalla principal”.</p>
@@ -502,8 +487,11 @@ html.module-hide-status #playerStatus{display:none}
 <div class="tabs"><button id="tabVideo" class="sel">Video</button><button id="tabLyrics">Letra</button></div>
 <div id="lyricsPanel" hidden></div>
 <div class="progress"><span id="timeNow">0:00</span><input type="range" id="seek" min="0" max="100" value="0" aria-label="Progreso"><span id="timeEnd">0:00</span></div>
-<details class="bulkBox" id="playerEq"><summary>Ecualizador</summary>
-<p class="m">Se aplica a tus archivos de Sin conexión. YouTube no permite ecualizar su reproductor incrustado.</p>
+<div class="controls"><button type="button" id="prevSong" aria-label="Anterior"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6h2v12H6zm3.5 6 8.5 6V6z"/></svg></button><button type="button" id="togglePlay" class="pri" aria-label="Reproducir o pausar"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></button><button type="button" id="nextSong" aria-label="Siguiente"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 6h2v12h-2zM6 18l8.5-6L6 6z"/></svg></button></div>
+</section>
+<p class="m homeView" id="msg" role="status">Agrega una canción para empezar a armar tu sesión.</p>
+<section class="panel" id="statsPanel" hidden aria-labelledby="statsTitle"><h2 id="statsTitle">Estadísticas</h2><p class="m">Tus gustos y tu actividad en este dispositivo, fuera de la página principal.</p><div id="tasteStats"></div><h3>Actividad en este dispositivo</h3><p class="m">Solo se guarda en este dispositivo.</p><div id="activitySummary" class="m"></div><ul id="activityList" class="m"></ul><button type="button" id="clearActivity">Borrar actividad local</button></section>
+<section class="panel" id="eqPanel" hidden aria-labelledby="eqTitle"><h2 id="eqTitle">Ecualizador</h2><p class="m">Se aplica a tus archivos de Sin conexión. YouTube no permite ecualizar su reproductor incrustado.</p>
 <div class="row" role="group" aria-label="Presets de ecualizador">
 <button type="button" data-eq-preset="plano">Plano</button>
 <button type="button" data-eq-preset="graves">Graves</button>
@@ -518,11 +506,7 @@ html.module-hide-status #playerStatus{display:none}
 <label>Medios agudos <input type="range" data-eq-band="highMid" min="-12" max="12" step="1" value="0"><output data-eq-out="highMid">0 dB</output></label>
 <label>Agudos <input type="range" data-eq-band="treble" min="-12" max="12" step="1" value="0"><output data-eq-out="treble">0 dB</output></label>
 </div>
-</details>
-<div class="controls"><button type="button" id="prevSong" aria-label="Anterior"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6h2v12H6zm3.5 6 8.5 6V6z"/></svg></button><button type="button" id="togglePlay" class="pri" aria-label="Reproducir o pausar"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></button><button type="button" id="nextSong" aria-label="Siguiente"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 6h2v12h-2zM6 18l8.5-6L6 6z"/></svg></button></div>
 </section>
-<p class="m homeView" id="msg" role="status">Agrega una canción para empezar a armar tu sesión.</p>
-<section class="panel" id="statsPanel" hidden aria-labelledby="statsTitle"><h2 id="statsTitle">Estadísticas</h2><p class="m">Tus gustos y tu actividad en este dispositivo, fuera de la página principal.</p><div id="tasteStats"></div><h3>Actividad en este dispositivo</h3><p class="m">Solo se guarda en este dispositivo.</p><div id="activitySummary" class="m"></div><ul id="activityList" class="m"></ul><button type="button" id="clearActivity">Borrar actividad local</button></section>
 <section class="panel" id="offlinePanel" hidden><h2>Sin conexión</h2><p class="m">Guarda archivos de audio de tu teléfono para escucharlos sin internet. El video se reproduce desde YouTube y no se descarga.</p><div class="row"><label class="pri" for="offlineFiles" style="padding:11px 16px;border-radius:999px;cursor:pointer">Guardar canciones</label><input type="file" id="offlineFiles" accept="audio/*" multiple hidden></div><div id="offlineList"></div><audio id="offlineAudio" controls style="width:100%;margin-top:12px" hidden></audio></section>
 <nav id="nav" class="homeView"></nav><div id="view" class="homeView"></div>
 </main>
@@ -565,6 +549,7 @@ document.addEventListener('DOMContentLoaded',()=>{
   $('connectPanel').hidden=view!=='account';
   $('offlinePanel').hidden=view!=='offline';
   $('statsPanel').hidden=view!=='stats';
+  $('eqPanel').hidden=view!=='eq';
   if(view==='stats'&&typeof renderStats==='function')renderStats();
   if(view!=='home')$('player').hidden=true;
   else if(currentSong)$('player').hidden=false;
