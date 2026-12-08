@@ -609,7 +609,7 @@ async function fetchJson(url,options={},timeout=8000){
  finally{clearTimeout(timer)}}
 async function findVideo(s){
  if(String(s.id).startsWith('youtube:')&&s.ytOriginal)return s.ytOriginal;
- if(s.ytExactV4)return s.ytExactV4;
+ if(s.ytExactV5)return s.ytExactV5;
  const artists=[...new Set(String(s.artists||s.a).split(',').map(x=>x.trim()).filter(Boolean))];
  const mainArtist=cleanArtist(artists[0]||s.a),title=cleanTitle(s.t);
  const queries=[
@@ -632,17 +632,6 @@ async function findVideo(s){
    }catch{return[]}}));
   batches.push(...instanceBatches);
   if(instanceBatches.flat().some(x=>x.type==='video'&&x.videoId))break;
- }
- const pipedInstances=['https://pipedapi.kavin.rocks','https://pipedapi.adminforge.de','https://api.piped.yt'];
- for(const instance of pipedInstances){
-  try{
-   const r=await fetchJson(instance+'/search?'+new URLSearchParams({q:mainArtist+' '+title,filter:'videos'}),{},7000);
-   if(!r.ok)continue;
-   const data=await r.json();
-   const items=(data.items||[]).filter(x=>x.type==='stream'&&x.url).map(x=>({
-    type:'video',videoId:String(x.url).split('v=')[1],title:x.title,author:x.uploaderName,lengthSeconds:x.duration}));
-   if(items.length){batches.push(items);break}
-  }catch{}
  }
  const seen=new Set(),all=[];
  for(const x of batches.flat()){
@@ -679,9 +668,9 @@ async function findVideo(s){
   else if(/music video|video musical/.test(normText(rawTitle)))score+=160;
   else if(/official|oficial/.test(normText(rawTitle)))score+=70;
   const officialChannel=wantedArtists.some(a=>a===compactAuthor);
-  if(officialChannel)score+=520;
+  if(officialChannel)score+=900;
   else if(wantedArtists.some(a=>compactAuthor.includes(a)))score+=340;
-  if(x.authorVerified&&officialChannel)score+=320;
+  if(x.authorVerified&&officialChannel)score+=520;
   if(/vevo/.test(normText(x.author)))score+=280;
   if(/\btopic\b/.test(normText(x.author)))score+=190;
   if(/version|englot|edit|sped up|slowed/.test(normText(rawTitle)))score-=320;
@@ -703,7 +692,7 @@ async function findVideo(s){
   (best.exactTitle&&best.exactArtist)||
   (best.exactArtist&&best.titleRatio>=.88)||
   (best.exactTitle&&best.score>=1200));
- if(acceptable){s.ytExactV4=best.videoId;s.ytTitle=best.title;return s.ytExactV4}
+ if(acceptable){s.ytExactV5=best.videoId;s.ytTitle=best.title;return s.ytExactV5}
  return ''}
 function loadYouTubeApi(){
  return new Promise(resolve=>{
@@ -766,28 +755,19 @@ function parseVtt(text){
  return lines}
 async function lrclibLyrics(s){
  const headers={'Lrclib-Client':'Listening Top v2 (https://gaelcab.github.io/Listening-Top/)'};
+ const mainArtist=cleanArtist(s.a).split(/\s*(?:,|&| feat\.? | con )\s*/i)[0];
  const attempts=[
-  {artist_name:s.a,track_name:s.t,duration:String(Math.round(s.sec||0))},
+  {artist_name:s.a,track_name:s.t,album_name:s.alb||'',duration:String(Math.round(s.sec||0))},
   {artist_name:cleanArtist(s.a),track_name:cleanTitle(s.t)},
-  {artist_name:cleanArtist(s.a),track_name:cleanTitle(s.t),duration:String(Math.round(s.sec||0))}];
+  {artist_name:mainArtist,track_name:cleanTitle(s.t),duration:String(Math.round(s.sec||0))},
+  {artist_name:mainArtist,track_name:cleanTitle(s.full||s.t)}];
  for(const attempt of attempts){
   if(attempt.duration==='0')delete attempt.duration;
   try{
    const r=await fetchJson('https://lrclib.net/api/get?'+new URLSearchParams(attempt),{headers});
    if(r.ok){const data=await r.json();if(data.syncedLyrics||data.plainLyrics)return data}
   }catch{}}
- const queries=[s.a+' '+s.t,cleanArtist(s.a)+' '+cleanTitle(s.t),cleanTitle(s.t)];
- const pipedInstances=['https://pipedapi.kavin.rocks','https://pipedapi.adminforge.de','https://api.piped.yt'];
- for(const instance of pipedInstances){
-  try{
-   const r=await fetchJson(instance+'/search?'+new URLSearchParams({q:mainArtist+' '+title,filter:'videos'}),{},7000);
-   if(!r.ok)continue;
-   const data=await r.json();
-   const items=(data.items||[]).filter(x=>x.type==='stream'&&x.url).map(x=>({
-    type:'video',videoId:String(x.url).split('v=')[1],title:x.title,author:x.uploaderName,lengthSeconds:x.duration}));
-   if(items.length){batches.push(items);break}
-  }catch{}
- }
+ const queries=[s.a+' '+s.t,cleanArtist(s.a)+' '+cleanTitle(s.t),mainArtist+' '+cleanTitle(s.t),cleanTitle(s.t)+' '+mainArtist,cleanTitle(s.t)];
  const seen=new Set(),all=[];
  for(const q of queries){
   try{
@@ -795,10 +775,12 @@ async function lrclibLyrics(s){
    if(!r.ok)continue;
    for(const x of await r.json())if(!seen.has(x.id)){seen.add(x.id);all.push(x)}
   }catch{}}
- return all.filter(x=>x.syncedLyrics||x.plainLyrics).map(x=>{
-  let score=x.syncedLyrics?5:0;
-  if(normText(x.trackName).includes(normText(cleanTitle(s.t))))score+=5;
-  if(normText(x.artistName).includes(normText(cleanArtist(s.a))))score+=5;
+ return all.filter(x=>(x.syncedLyrics||x.plainLyrics)&&normText(x.trackName).includes(normText(cleanTitle(s.t)))).map(x=>{
+  let score=x.syncedLyrics?8:0;
+  if(normText(x.trackName)===normText(cleanTitle(s.t)))score+=30;
+  else if(normText(x.trackName).includes(normText(cleanTitle(s.t))))score+=12;
+  if(normText(x.artistName)===normText(mainArtist))score+=30;
+  else if(normText(x.artistName).includes(normText(mainArtist)))score+=14;
   if(x.duration&&s.sec)score-=Math.min(5,Math.abs(x.duration-s.sec)/20);
   return {...x,score}}).sort((x,y)=>y.score-x.score)[0]||null}
 async function captionLyrics(videoId){
@@ -818,11 +800,16 @@ async function captionLyrics(videoId){
   return parseVtt(await textResponse.text());
  }catch{return []}}
 async function plainLyrics(s){
- try{
-  const r=await fetchJson('https://api.lyrics.ovh/v1/'+encodeURIComponent(cleanArtist(s.a))+'/'+encodeURIComponent(cleanTitle(s.t)),{},10000);
-  if(!r.ok)return '';
-  return (await r.json()).lyrics||''
- }catch{return ''}}
+ const mainArtist=cleanArtist(s.a).split(/\s*(?:,|&| feat\.? | con )\s*/i)[0];
+ const variants=[[cleanArtist(s.a),cleanTitle(s.t)],[mainArtist,cleanTitle(s.t)],[mainArtist,cleanTitle(s.full||s.t)]];
+ for(const [artist,title] of variants){
+  try{
+   const r=await fetchJson('https://api.lyrics.ovh/v1/'+encodeURIComponent(artist)+'/'+encodeURIComponent(title),{},10000);
+   if(!r.ok)continue;
+   const lyrics=(await r.json()).lyrics||'';
+   if(lyrics)return lyrics;
+  }catch{}}
+ return ''}
 function renderLyrics(lines,synced,note=''){
  lyricsLines=lines;lyricsSynced=synced;
  $('lyricsPanel').innerHTML='<div class="lyrics">'+lines.map((line,i)=>'<p data-i="'+i+'">'+esc(line.text)+'</p>').join('')+'</div>'+(note?'<p class="m">'+esc(note)+'</p>':'');
@@ -841,7 +828,7 @@ async function loadLyrics(s,videoId){
   if(data?.plainLyrics)return renderLyrics(data.plainLyrics.split('\n').filter(Boolean).map(text=>({text})),false,'Esta letra no trae tiempos exactos; se mueve según el progreso.');
   const plain=await plainLyrics(s);if(currentSong!==s)return;
   if(plain)return renderLyrics(plain.split('\n').filter(Boolean).map(text=>({text})),false,'Esta letra no trae tiempos exactos; se mueve según el progreso.');
-  $('lyricsPanel').innerHTML='<div class="lyrics"><p>No encontré la letra de esta canción.</p></div>';
+  $('lyricsPanel').innerHTML='<div class="lyrics"><p>No encontré la letra exacta en las fuentes disponibles.</p><p><a target="_blank" rel="noopener" href="https://www.google.com/search?q='+encodeURIComponent(s.a+' '+s.t+' letra')+'">Buscar la letra en la web</a></p></div>';
  }catch{
   if(currentSong===s)$('lyricsPanel').innerHTML='<div class="lyrics"><p>No pude cargar la letra.</p></div>'}}
 $('tabVideo').onclick=()=>setPlayerTab('video');
