@@ -13,8 +13,15 @@ html[data-theme=light]{--bg:#ffffff;--surface:#ecfeff;--surface2:#f0fdff;--accen
 body{margin:0;background:radial-gradient(900px 520px at 85% -10%,color-mix(in srgb,var(--accent) 16%,transparent),transparent 60%),radial-gradient(760px 460px at -10% 18%,color-mix(in srgb,var(--accent2) 12%,transparent),transparent 58%),var(--bg);color:var(--text);font-family:Inter,system-ui,-apple-system,Segoe UI,sans-serif;padding-bottom:96px}
 body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:30;box-shadow:inset 0 0 72px 10px color-mix(in srgb,var(--dynamic) 24%,transparent)}
 main{max-width:1120px;margin:auto;padding:28px 18px 40px}
-.topbar{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}
-#openSettings{border-radius:999px;flex:none}
+.topbar{display:flex;align-items:flex-start;gap:14px}
+#openMenu{width:46px;height:46px;border-radius:14px;flex:none;display:grid;place-items:center}
+#openMenu svg{width:24px;height:24px;fill:currentColor}
+#menuOverlay{position:fixed;inset:0;background:#0008;backdrop-filter:blur(3px);z-index:80}
+#sideMenu{position:fixed;top:0;left:0;bottom:0;width:min(320px,86vw);z-index:90;background:var(--dropdown);border-right:1px solid var(--line);padding:20px;transform:translateX(-105%);transition:transform .25s ease;box-shadow:24px 0 60px var(--shadow)}
+#sideMenu.open{transform:translateX(0)}
+#sideMenu nav{display:grid;gap:8px;margin-top:18px}
+#sideMenu nav button{text-align:left;padding:13px 14px;border-radius:12px}
+.menuHead{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .themeOptions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0}
 .themeOptions button{padding:16px;text-align:left;border-radius:14px}
 .themeOptions button.sel{outline:2px solid var(--accent)}
@@ -132,7 +139,20 @@ nav .sel{border-color:var(--accent);background:none;color:#fff}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
 </style></head><body><main>
-<div class="topbar"><h1>Tu música,<br><em>a tu medida.</em></h1><button type="button" id="openSettings" aria-expanded="false" aria-controls="settingsPanel">Ajustes</button></div>
+<div class="topbar"><button type="button" id="openMenu" aria-label="Abrir menú" aria-expanded="false" aria-controls="sideMenu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v2H4zm0 5h16v2H4zm0 5h16v2H4z"/></svg></button><h1>Tu música,<br><em>a tu medida.</em></h1></div>
+<div id="menuOverlay" hidden></div>
+<aside id="sideMenu" aria-label="Menú principal" aria-hidden="true">
+<div class="menuHead"><strong>Listening Top</strong><button type="button" id="closeMenu" aria-label="Cerrar menú">✕</button></div>
+<nav>
+<button type="button" data-menu="home">Inicio</button>
+<button type="button" data-menu="account">Mi cuenta</button>
+<button type="button" data-menu="connect">Conectar servicios</button>
+<button type="button" data-menu="settings">Configuración</button>
+<button type="button" data-menu="activity">Actividad</button>
+<button type="button" data-menu="install">Instalar app</button>
+</nav>
+<p class="m">Tema, actividad e instalación están en Configuración.</p>
+</aside>
 <section class="panel" id="settingsPanel" aria-labelledby="settingsTitle" hidden>
 <h2 id="settingsTitle">Ajustes</h2>
 <p class="m">Elige la interfaz principal. Aquí añadiremos más ajustes después.</p>
@@ -165,13 +185,13 @@ nav .sel{border-color:var(--accent);background:none;color:#fff}
 <section class="panel emptyState" id="emptyState"><h2>Agrega una canción para empezar a armar tu sesión</h2><p class="m">Busca por nombre o pega un link. Cuando tengas tus gustos, crea tu playlist.</p></section>
 <div class="row"><label for="len">Duración</label><input type="range" id="len" min="10" max="120" step="5" value="30"><strong id="lenTxt">30 min</strong></div>
 <div class="row"><button class="pri" id="make">Crear playlist</button><span class="m">Mezcla tus gustos y llena la duración elegida.</span></div>
-<section class="panel" aria-labelledby="accountTitle">
+<section class="panel" id="accountPanel" aria-labelledby="accountTitle">
 <h2 id="accountTitle">Mi cuenta</h2>
 <p class="m">Crea tu cuenta o inicia sesión solo con tu correo. Te enviamos un enlace mágico, sin contraseña, y tus gustos se sincronizan entre la web y la app.</p>
 <div class="row"><input type="email" id="accountEmail" aria-label="Correo electrónico" placeholder="tu@correo.com" autocomplete="email"><button class="pri" id="sendMagicLink">Enviar enlace</button><button id="signOut" hidden>Cerrar sesión</button></div>
 <p class="m" id="accountStatus" role="status">Sin iniciar sesión puedes seguir usando Listening Top.</p>
 </section>
-<section class="panel" aria-labelledby="connectTitle">
+<section class="panel" id="connectPanel" aria-labelledby="connectTitle">
 <h2 id="connectTitle">Conexión rápida (opcional)</h2>
 <p class="m">Conecta solo estas cuatro si quieres un análisis más preciso. Es de solo lectura, autorizas en Spotify o Google y nunca escribes tu contraseña aquí.</p>
 <div class="row"><button id="ca">Conectar Apple Music</button><button id="cs">Conectar Spotify</button><button id="csc">Conectar SoundCloud</button><button id="cy">Conectar YouTube Music</button></div>
@@ -209,10 +229,25 @@ function applyTheme(theme){
  $('themeDark')?.classList.toggle('sel',theme==='dark')}
 document.addEventListener('DOMContentLoaded',()=>{
  applyTheme(document.documentElement.dataset.theme||'dark');
- $('openSettings').onclick=()=>{
-  const panel=$('settingsPanel'),open=panel.hidden;
-  panel.hidden=!open;$('openSettings').setAttribute('aria-expanded',String(open));
-  if(open)panel.scrollIntoView({behavior:'smooth',block:'start'})};
+ const setMenu=open=>{
+  $('sideMenu').classList.toggle('open',open);
+  $('sideMenu').setAttribute('aria-hidden',String(!open));
+  $('menuOverlay').hidden=!open;
+  $('openMenu').setAttribute('aria-expanded',String(open))};
+ $('openMenu').onclick=()=>setMenu(true);
+ $('closeMenu').onclick=()=>setMenu(false);
+ $('menuOverlay').onclick=()=>setMenu(false);
+ document.addEventListener('keydown',e=>{if(e.key==='Escape')setMenu(false)});
+ document.querySelectorAll('[data-menu]').forEach(btn=>btn.onclick=()=>{
+  setMenu(false);
+  const target=btn.dataset.menu;
+  if(target==='home'){window.scrollTo({top:0,behavior:'smooth'});return}
+  if(target==='settings'||target==='activity'||target==='install'){
+   $('settingsPanel').hidden=false;
+   $('settingsPanel').scrollIntoView({behavior:'smooth',block:'start'});
+   if(target==='install'&&!$('installApp').hidden)$('installApp').click();
+   return}
+  $(target==='account'?'accountPanel':'connectPanel').scrollIntoView({behavior:'smooth',block:'start'})});
  $('themeLight').onclick=()=>applyTheme('light');
  $('themeDark').onclick=()=>applyTheme('dark')});
 let queue=[],qIndex=-1,currentSong,playerTab='video',ytPlayer,lyricsLines=[],lyricsFor,lyricsSynced=false;
