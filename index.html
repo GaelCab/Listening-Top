@@ -164,40 +164,79 @@ function dz(path,params={}){return new Promise(done=>{
  s.src='https://api.deezer.com/'+path+'?'+new URLSearchParams({...params,output:'jsonp',callback:f});document.body.append(s)})}
 const song=r=>({id:r.id,t:r.title_short||r.title,full:r.title,a:r.artist.name,aid:r.artist.id,alb:r.album?.title||'',img:r.album?.cover_medium,preview:r.preview,sec:r.duration,pop:r.rank});
 const normSearch=t=>(t||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim();
+const compactSearch=t=>normSearch(t).replace(/ /g,'');
+function editRatio(a,b){
+ if(!a||!b)return 0;
+ const rows=Array.from({length:b.length+1},(_,i)=>i);
+ for(let i=1;i<=a.length;i++){
+  let prev=rows[0];rows[0]=i;
+  for(let j=1;j<=b.length;j++){
+   const old=rows[j];
+   rows[j]=Math.min(rows[j]+1,rows[j-1]+1,prev+(a[i-1]===b[j-1]?0:1));
+   prev=old}}
+ return 1-rows[b.length]/Math.max(a.length,b.length)}
 function scoreSearch(s,text){
- const q=normSearch(text),title=normSearch(s.t),full=normSearch(s.full||s.t),artist=normSearch(s.a);
+ const q=normSearch(text),title=normSearch(s.t),full=normSearch(s.full||s.t);
+ const artists=normSearch(s.artists||s.a),artist=normSearch(s.a);
  const parts=text.split(/\s+-\s+/).map(normSearch).filter(Boolean);
- const wantedTitle=parts.length>1?parts[parts.length-1]:q;
- const wantedArtist=parts.length>1?parts.slice(0,-1).join(' '):'';
- let score=0;
- if(title===wantedTitle)score+=120;
- else if(full===wantedTitle)score+=105;
- else if(title.startsWith(wantedTitle))score+=65;
- else if(title.includes(wantedTitle))score+=40;
- if(wantedArtist){
-  if(artist===wantedArtist)score+=80;
-  else if(artist.includes(wantedArtist)||wantedArtist.includes(artist))score+=45;
-  else if(full.includes(wantedArtist))score+=35;
-  else score-=35;
- }else if(q===title+' '+artist||q===artist+' '+title)score+=90;
- else if(q.includes(title)&&q.includes(artist))score+=65;
- const qWords=new Set(q.split(' ').filter(w=>w.length>1));
- const titleWords=title.split(' ').filter(Boolean);
- score+=titleWords.filter(w=>qWords.has(w)).length*12;
- score-=titleWords.filter(w=>!qWords.has(w)).length*7;
- for(const word of ['remix','live','en vivo','acoustic','acustico','karaoke','instrumental','sped up','slowed','cover'])
-  if(full.includes(word)&&!q.includes(word))score-=28;
- if(full.includes('feat')&&!q.includes('feat'))score-=8;
- score+=Math.min(18,Math.log10((s.pop||1)+1)*2.5);
- return score}
+ const interpretations=parts.length>1
+  ? [{artist:parts[0],title:parts.slice(1).join(' ')},{artist:parts[parts.length-1],title:parts.slice(0,-1).join(' ')}]
+  : [{artist:'',title:q}];
+ let best=-Infinity;
+ for(const want of interpretations){
+  let score=0;
+  if(compactSearch(title)===compactSearch(want.title))score+=220;
+  else if(compactSearch(full)===compactSearch(want.title))score+=190;
+  else if(title.startsWith(want.title))score+=90;
+  else if(title.includes(want.title))score+=55;
+  score+=editRatio(compactSearch(title),compactSearch(want.title))*70;
+  if(want.artist){
+   if(compactSearch(artist)===compactSearch(want.artist))score+=180;
+   else if(compactSearch(artists).includes(compactSearch(want.artist)))score+=145;
+   else if(full.includes(want.artist))score+=90;
+   else score-=120;
+   score+=editRatio(compactSearch(artist),compactSearch(want.artist))*45;
+  }else{
+   if(q===title+' '+artist||q===artist+' '+title)score+=170;
+   else if(q.includes(title)&&q.includes(artist))score+=110;
+   else if(compactSearch(q)===compactSearch(title+artist)||compactSearch(q)===compactSearch(artist+title))score+=160;
+  }
+  const qWords=new Set(q.split(' ').filter(w=>w.length>1));
+  const titleWords=title.split(' ').filter(Boolean);
+  score+=titleWords.filter(w=>qWords.has(w)).length*10;
+  score-=titleWords.filter(w=>!qWords.has(w)).length*12;
+  best=Math.max(best,score)}
+ for(const word of ['remix','live','en vivo','acoustic','acustico','karaoke','instrumental','sped up','slowed','cover','tribute'])
+  if(full.includes(word)&&!q.includes(word))best-=45;
+ if(full.includes('feat')&&!q.includes('feat')&&!artists.includes(q))best-=5;
+ best+=Math.min(14,Math.log10((s.pop||1)+1)*2);
+ return best}
 async function searchSongs(text,limit=8){
- const results=(await dz('search',{q:text.replace(/ - /g,' '),limit:25})).data?.map(song)||[];
- const seen=new Set();
- return results
-  .map(s=>({...s,searchScore:scoreSearch(s,text)}))
-  .sort((a,b)=>b.searchScore-a.searchScore)
+ const clean=text.trim(),parts=clean.split(/\s+-\s+/).filter(Boolean);
+ const queries=[clean.replace(/ - /g,' '),'"'+clean.replace(/ - /g,' ')+'"'];
+ if(parts.length>1){
+  queries.push('artist:"'+parts[0]+'" track:"'+parts.slice(1).join(' - ')+'"');
+  queries.push('artist:"'+parts[parts.length-1]+'" track:"'+parts.slice(0,-1).join(' - ')+'"')}
+ const batches=await Promise.all(queries.map(q=>
+  dz('search',{q,limit:50}).then(r=>r.data?.map(song)||[]).catch(()=>[])));
+ const byId=new Map();
+ batches.flat().forEach(s=>{if(!byId.has(s.id))byId.set(s.id,s)});
+ let ranked=[...byId.values()]
+  .map(s=>({...s,artists:s.a,searchScore:scoreSearch(s,clean)}))
+  .sort((a,b)=>b.searchScore-a.searchScore);
+ const enriched=await Promise.all(ranked.slice(0,12).map(async s=>{
+  try{
+   const detail=await dz('track/'+s.id,{});
+   const names=(detail.contributors||[]).map(x=>x.name).filter(Boolean);
+   if(names.length)s={...s,artists:[...new Set(names)].join(', '),alb:s.alb||detail.album?.title||''};
+  }catch{}
+  return {...s,searchScore:scoreSearch(s,clean)}}));
+ ranked=[...enriched,...ranked.slice(12)].sort((a,b)=>b.searchScore-a.searchScore);
+ const seen=new Set(),best=ranked[0]?.searchScore||0;
+ return ranked
+  .filter(s=>s.searchScore>=best-170)
   .filter(s=>{
-   const key=normSearch(s.t)+'|'+normSearch(s.a)+'|'+s.sec;
+   const key=compactSearch(s.t)+'|'+compactSearch(s.artists||s.a)+'|'+s.sec;
    return !seen.has(key)&&seen.add(key)})
   .slice(0,limit)}
 async function find(text){return (await searchSongs(text,1))[0]}
@@ -217,7 +256,7 @@ function renderSuggestions(items){
   const b=document.createElement('button');
   b.className='suggestion';b.type='button';b.setAttribute('role','option');
   const already=st.likes.some(x=>x.id===s.id);
-  b.innerHTML=`<img alt="" src="${esc(s.img||'')}"><span><strong>${esc(s.full||s.t)}</strong><br><small>${esc(s.a)}${s.alb?' · '+esc(s.alb):''} · ${Math.floor(s.sec/60)}:${String(s.sec%60).padStart(2,'0')}${already?' · Ya está en tus gustos':''}</small></span><strong>+</strong>`;
+  b.innerHTML=`<img alt="" src="${esc(s.img||'')}"><span><strong>${esc(s.full||s.t)}</strong><br><small>${esc(s.artists||s.a)}${s.alb?' · '+esc(s.alb):''} · ${Math.floor(s.sec/60)}:${String(s.sec%60).padStart(2,'0')}${already?' · Ya está en tus gustos':''}</small></span><strong>+</strong>`;
   b.onmousedown=e=>e.preventDefault();
   b.onclick=()=>chooseSuggestion(s);
   box.append(b)});
