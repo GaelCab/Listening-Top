@@ -1,6 +1,9 @@
 <!doctype html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Listening Top</title>
+<meta name="theme-color" content="#0f1115">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg">
 <script>document.documentElement.dataset.theme=localStorage.ltTheme==='light'?'light':'dark'</script>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
@@ -15,6 +18,12 @@ main{max-width:1120px;margin:auto;padding:28px 18px 40px}
 .themeOptions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0}
 .themeOptions button{padding:16px;text-align:left;border-radius:14px}
 .themeOptions button.sel{outline:2px solid var(--accent)}
+img:not([src]),img[src=""]{display:none}
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:14px 0}
+.step{border:1px solid var(--line);border-radius:14px;padding:12px;background:var(--glass)}
+.step b{color:var(--accent)}
+.emptyState{text-align:center;padding:28px 18px}
+@media(max-width:640px){.steps{grid-template-columns:1fr}}
 h1{font-size:clamp(2rem,6vw,3.4rem);line-height:1.02;letter-spacing:-.04em;margin:0 0 22px;font-weight:800}
 h1 em{background:linear-gradient(90deg,var(--accent),var(--accent2));-webkit-background-clip:text;background-clip:text;color:transparent;font-style:normal}
 input,button,textarea{font:inherit;color:inherit;border-radius:10px;border:1px solid var(--line);background:var(--glass);padding:10px 14px}
@@ -130,7 +139,10 @@ nav .sel{border-color:var(--accent);background:none;color:#fff}
 <div class="themeOptions" role="group" aria-label="Tema de la interfaz">
 <button type="button" id="themeLight"><strong>Modo claro</strong><br><span class="m">Fondo blanco y acento cian</span></button>
 <button type="button" id="themeDark"><strong>Modo oscuro</strong><br><span class="m">Fondo oscuro, morado y rosa</span></button>
-</div></section>
+</div>
+<button type="button" id="installApp" hidden>Instalar Listening Top como app</button>
+<p class="m" id="installHint">En Android también puedes usar el menú del navegador y tocar “Instalar app” o “Añadir a pantalla principal”.</p>
+</section>
 <section class="panel" aria-labelledby="noLoginTitle">
 <h2 id="noLoginTitle">Sin iniciar sesión</h2>
 <p class="m">Busca canciones por nombre o pega un link. Analizamos tus gustos sin entrar a tu cuenta; con solo tu usuario no podemos ver tu top ni tus “Me gusta”, porque son datos privados.</p>
@@ -138,25 +150,31 @@ nav .sel{border-color:var(--accent);background:none;color:#fff}
 <div class="row linkRow"><input type="text" id="q" aria-label="Pegar link de canción" placeholder="O pega un link de Spotify, YouTube o SoundCloud"><button id="add">Añadir link</button></div>
 <details class="bulkBox"><summary>Pegar varias canciones o links</summary>
 <textarea id="bulk" aria-label="Varias canciones o enlaces" placeholder="Una por línea:&#10;Zoé - Vía Láctea&#10;https://open.spotify.com/track/...&#10;https://music.youtube.com/watch?v=..."></textarea>
-<div class="row"><button class="pri" id="importBulk">Analizar sin iniciar sesión</button><span class="m">Hasta 20 canciones por vez.</span></div></details>
+<div class="row"><button class="pri" id="importBulk">Analizar sin iniciar sesión</button><span class="m">Hasta 20 por vez. Se suman a Mis gustos; luego pulsa Crear playlist.</span></div></details>
 </section>
+<section class="steps" aria-label="Cómo funciona">
+<div class="step"><b>1. Analiza</b><p class="m">Busca o pega canciones. “Analizar sin iniciar sesión” las suma a Mis gustos; todavía no crea la playlist.</p></div>
+<div class="step"><b>2. Elige duración</b><p class="m">Ajusta cuánto quieres que dure tu sesión.</p></div>
+<div class="step"><b>3. Crea</b><p class="m">“Crear playlist” mezcla y reordena canciones según tus gustos hasta llenar esa duración.</p></div>
+</section>
+<section class="panel emptyState" id="emptyState"><h2>Agrega una canción para empezar a armar tu sesión</h2><p class="m">Busca por nombre o pega un link. Cuando tengas tus gustos, crea tu playlist.</p></section>
 <div class="row"><label for="len">Duración</label><input type="range" id="len" min="10" max="120" step="5" value="30"><strong id="lenTxt">30 min</strong></div>
-<div class="row"><button class="pri" id="make">Crear playlist</button></div>
+<div class="row"><button class="pri" id="make">Crear playlist</button><span class="m">Mezcla tus gustos y llena la duración elegida.</span></div>
 <section class="panel" aria-labelledby="connectTitle">
 <h2 id="connectTitle">Conexión rápida (opcional)</h2>
 <p class="m">Conecta solo si quieres un análisis más preciso. Es de solo lectura, autorizas en Spotify o Google y nunca escribes tu contraseña aquí.</p>
 <div class="row"><button id="cs">Conectar Spotify</button><button id="cy">Conectar YouTube</button></div>
 </section>
 <section id="player" hidden aria-label="Reproductor">
-<div class="head"><img id="playerImg" alt=""><div><h2 id="playerTitle"></h2><div class="m" id="playerArtist"></div></div><button id="closePlayer" aria-label="Cerrar reproductor">✕</button></div>
+<div class="head"><img id="playerImg" alt=""><div><h2 id="playerTitle">Agrega una canción para empezar</h2><div class="m" id="playerArtist"></div></div><button id="closePlayer" aria-label="Cerrar reproductor">✕</button></div>
 <div id="ytWrap"><div id="ytBox"></div></div>
-<p class="m" id="playerStatus">Buscando la canción completa…</p>
+<p class="m" id="playerStatus">Tu sesión aparecerá aquí cuando reproduzcas una canción.</p>
 <div class="tabs"><button id="tabVideo" class="sel">Video</button><button id="tabLyrics">Letra</button></div>
 <div id="lyricsPanel" hidden></div>
 <div class="progress"><span id="timeNow">0:00</span><input type="range" id="seek" min="0" max="100" value="0" aria-label="Progreso"><span id="timeEnd">0:00</span></div>
 <div class="controls"><button type="button" id="prevSong" aria-label="Anterior"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6h2v12H6zm3.5 6 8.5 6V6z"/></svg></button><button type="button" id="togglePlay" class="pri" aria-label="Reproducir o pausar"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></button><button type="button" id="nextSong" aria-label="Siguiente"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 6h2v12h-2zM6 18l8.5-6L6 6z"/></svg></button></div>
 </section>
-<p class="m" id="msg" role="status">Añade al menos una canción que te guste.</p>
+<p class="m" id="msg" role="status">Agrega una canción para empezar a armar tu sesión.</p>
 <nav id="nav"></nav><div id="view"></div>
 </main>
 <div id="miniPlayer" hidden><img id="miniImg" alt=""><div class="miniText"><strong id="miniTitle"></strong><br><span class="m" id="miniArtist"></span></div><button type="button" id="miniToggle" aria-label="Reproducir o pausar"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></button><button type="button" id="miniNext" aria-label="Siguiente"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 6h2v12h-2zM6 18l8.5-6L6 6z"/></svg></button><button id="miniOpen" class="miniOpen">Ver reproductor</button></div>
@@ -799,6 +817,7 @@ function rows(list){const box=document.createElement('div');
   y.onclick=()=>{liked?st.likes=st.likes.filter(l=>l.id!==s.id):like(s);render()};
   n.onclick=()=>{st.no.push(s.id);for(const k of ['likes','list','found'])st[k]=st[k].filter(x=>x.id!==s.id);render()};box.append(d)});return box}
 function render(){
+ $('emptyState').hidden=Boolean(st.likes.length||st.list.length);
  try{localStorage.lt=JSON.stringify(st)}catch{}
  $('nav').innerHTML='';['Playlist','Explorar','Mis gustos'].forEach(n=>{const b=document.createElement('button');b.textContent=n;b.className=n===tab?'sel':'';b.onclick=()=>{tab=n;render()};$('nav').append(b)});
  const v=$('view');v.innerHTML='';
@@ -847,4 +866,13 @@ $('cy').onclick=()=>{
   }catch(e){say('No se pudo conectar YouTube. '+e.message)}
  }}).requestAccessToken()};
 render();finishSpotify();
+
+let installPrompt;
+window.addEventListener('beforeinstallprompt',e=>{
+ e.preventDefault();installPrompt=e;$('installApp').hidden=false});
+$('installApp').onclick=async()=>{
+ if(!installPrompt)return;
+ installPrompt.prompt();await installPrompt.userChoice;
+ installPrompt=null;$('installApp').hidden=true};
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script></body></html>
