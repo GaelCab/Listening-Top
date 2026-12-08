@@ -307,6 +307,32 @@ body:has(#sideMenu.open) #miniPlayer{display:none}
 label.row{flex-wrap:nowrap}label.row span{flex:1;min-width:0}label.row input[type=checkbox]{padding:0;backdrop-filter:none;-webkit-backdrop-filter:none}
 
 #clearSearch{flex:none;width:36px;height:36px;min-height:36px;border-radius:50%;padding:0;font-size:1.2rem;line-height:1}
+
+#miniPlayer{overflow:hidden}
+#miniProgress{position:absolute;left:0;right:0;top:0;height:3px;background:color-mix(in srgb,var(--accent) 18%,transparent)}
+#miniProgressFill{display:block;height:100%;width:0;background:var(--accent);transition:width .45s linear}
+#miniPlayer .miniText{cursor:pointer}
+@media(max-width:700px){
+ #player{padding:16px}
+ #player .head{gap:12px}
+ #player .controls{display:flex;justify-content:center;gap:18px;padding:8px 0 2px}
+ #player .controls button{width:56px;height:56px;min-height:56px;border-radius:50%;padding:0}
+ #player .controls #togglePlay{width:68px;height:68px;min-height:68px}
+ #player .controls .icon{width:28px;height:28px}
+ #seek{height:36px;accent-color:var(--accent)}
+ .tabs button{min-height:48px;flex:1}
+ #miniPlayer{left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));padding:12px;border-radius:22px}
+ #miniPlayer img{width:50px;height:50px;border-radius:14px}
+ #miniPlayer button{width:52px;height:52px;min-height:52px;border-radius:50%;padding:0;flex:none}
+ #miniPlayer .icon{width:24px;height:24px}
+}
+@media(max-height:520px) and (orientation:landscape){
+ #ytWrap{max-height:58dvh}
+ #player .controls button{width:48px;height:48px;min-height:48px}
+ #player .controls #togglePlay{width:56px;height:56px;min-height:56px}
+ #miniPlayer{padding:8px 10px}
+ #miniPlayer button{width:46px;height:46px;min-height:46px}
+}
 </style></head><body><main>
 <div class="topbar"><button type="button" id="openMenu" aria-label="Abrir menú" aria-expanded="false" aria-controls="sideMenu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v2H4zm0 5h16v2H4zm0 5h16v2H4z"/></svg></button><div><h1>Tu música,<br><em>a tu medida.</em></h1><p class="m">Mezcla y reordena canciones según tus gustos hasta llenar el tiempo que elijas.</p></div></div>
 <div id="menuOverlay" hidden></div>
@@ -375,7 +401,7 @@ label.row{flex-wrap:nowrap}label.row span{flex:1;min-width:0}label.row input[typ
 <section class="panel" id="offlinePanel" hidden><h2>Sin conexión</h2><p class="m">Guarda archivos de audio de tu teléfono para escucharlos sin internet. El video se reproduce desde YouTube y no se descarga.</p><div class="row"><label class="pri" for="offlineFiles" style="padding:11px 16px;border-radius:999px;cursor:pointer">Guardar canciones</label><input type="file" id="offlineFiles" accept="audio/*" multiple hidden></div><div id="offlineList"></div><audio id="offlineAudio" controls style="width:100%;margin-top:12px" hidden></audio></section>
 <nav id="nav" class="homeView"></nav><div id="view" class="homeView"></div>
 </main>
-<div id="miniPlayer" hidden><img id="miniImg" alt=""><div class="miniText"><strong id="miniTitle"></strong><br><span class="m" id="miniArtist"></span></div><button type="button" id="miniToggle" aria-label="Reproducir o pausar"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></button><button type="button" id="miniNext" aria-label="Siguiente"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 6h2v12h-2zM6 18l8.5-6L6 6z"/></svg></button><button id="miniOpen" class="miniOpen">Ver reproductor</button></div>
+<div id="miniPlayer" hidden><div id="miniProgress"><span id="miniProgressFill"></span></div><img id="miniImg" alt=""><div class="miniText"><strong id="miniTitle"></strong><br><span class="m" id="miniArtist"></span></div><button type="button" id="miniToggle" aria-label="Reproducir o pausar"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></button><button type="button" id="miniNext" aria-label="Siguiente"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 6h2v12h-2zM6 18l8.5-6L6 6z"/></svg></button><button id="miniOpen" class="miniOpen">Ver reproductor</button></div>
 <script src="https://accounts.google.com/gsi/client" async></script>
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
@@ -822,6 +848,7 @@ function updateProgress(){
  const t=playbackTime(),duration=playbackDuration();
  $('timeNow').textContent=fmtTime(t);$('timeEnd').textContent=fmtTime(duration);
  if(document.activeElement!==$('seek'))$('seek').value=duration?Math.round(t/duration*1000):0;
+ $('miniProgressFill').style.width=(duration?Math.min(100,t/duration*100):0)+'%';
  syncLyrics();
  try{if('mediaSession' in navigator&&duration>0)navigator.mediaSession.setPositionState({duration,playbackRate:1,position:Math.min(t,duration)})}catch{}}
 setInterval(updateProgress,500);
@@ -1178,6 +1205,7 @@ document.addEventListener('click',()=>{if(currentSong&&!userPaused)keepScreenAwa
 $('togglePlay').onclick=togglePlayback;
 $('miniToggle').onclick=togglePlayback;
 $('miniNext').onclick=()=>nextSong(1);
+document.querySelector('#miniPlayer .miniText').onclick=()=>$('miniOpen').click();
 $('miniOpen').onclick=()=>$('player').scrollIntoView({behavior:'smooth',block:'start'});
 $('seek').max=1000;
 $('seek').oninput=()=>{const duration=playbackDuration();if(duration)seekTo(duration*$('seek').value/1000)};
