@@ -140,6 +140,11 @@ nav .sel{border-color:var(--accent);background:none;color:#fff}
 <button type="button" id="themeLight"><strong>Modo claro</strong><br><span class="m">Fondo blanco y acento cian</span></button>
 <button type="button" id="themeDark"><strong>Modo oscuro</strong><br><span class="m">Fondo oscuro, morado y rosa</span></button>
 </div>
+<h3>Actividad en este dispositivo</h3>
+<p class="m">Por ahora se guarda solo en este teléfono o navegador. Cuando conectemos Supabase, aquí podrás ver también la actividad general de la página y la app.</p>
+<div id="activitySummary" class="m"></div>
+<ul id="activityList" class="m"></ul>
+<button type="button" id="clearActivity">Borrar actividad local</button>
 <button type="button" id="installApp" hidden>Instalar Listening Top como app</button>
 <p class="m" id="installHint">En Android también puedes usar el menú del navegador y tocar “Instalar app” o “Añadir a pantalla principal”.</p>
 </section>
@@ -400,6 +405,9 @@ async function updateSuggestions(){
   renderSuggestions(results);
  }catch{if(token===suggestionToken)closeSuggestions()}}
 $('searchQ').addEventListener('input',()=>{
+ clearTimeout(window.ltSearchTrack);
+ const q=$('searchQ').value.trim();
+ if(q.length>=3)window.ltSearchTrack=setTimeout(()=>trackActivity('search',q),1200);
  clearTimeout(suggestionTimer);suggestionToken++;suggestionItems=[];suggestionIndex=-1;
  const box=$('suggestions');
  if($('searchQ').value.trim().length>=2){box.innerHTML='<div class="m" style="padding:10px">Buscando la coincidencia exacta…</div>';box.hidden=false}
@@ -436,7 +444,7 @@ async function fromLink(url){
   const t=j.title.replace(/[(\[][^)\]]*[)\]]/g,'').split('|')[0];
   const a=h==='open.spotify.com'||t.includes(' - ')?'':(j.author_name||'').replace(/ - Topic$|VEVO$/,'');
   return await find(a+' '+t)}catch{}}
-function like(s){st.no=st.no.filter(i=>i!==s.id);if(!st.likes.some(x=>x.id===s.id))st.likes.push(s)}
+function like(s){st.no=st.no.filter(i=>i!==s.id);if(!st.likes.some(x=>x.id===s.id)){st.likes.push(s);trackActivity('song_added',s.t+' · '+s.a)}}
 // perfil: cuánto pesa cada artista en tus gustos
 function taste(){const m=new Map();st.likes.forEach(s=>{const x=m.get(s.aid)||{id:s.aid,name:s.a,n:0};x.n++;m.set(s.aid,x)});return [...m.values()].sort((a,b)=>b.n-a.n)}
 async function candidates(explore){
@@ -461,7 +469,7 @@ function fill(pool,seconds){
   if(seen.has(k)||(count[s.aid]||0)>=max)continue;
   seen.add(k);count[s.aid]=(count[s.aid]||0)+1;total+=s.sec;out.push(s)}
  return out}
-async function run(explore,restart=false){
+async function run(explore,restart=false){if(!explore)trackActivity('playlist_created');
  if(busy)return;if(!st.likes.length)return say('Primero añade una canción.');
  busy=true;say(restart?'Reiniciando tu playlist…':'Analizando tus gustos…');
  try{let pool=await candidates(explore);
@@ -685,7 +693,7 @@ function setDynamicColor(src){
    if(n)document.documentElement.style.setProperty('--dynamic',`rgb(${Math.round(r/n)},${Math.round(g/n)},${Math.round(b/n)})`);
   }catch{}};
  img.src=src}
-async function play(s,list){
+async function play(s,list){trackActivity('play',s.t+' · '+s.a);
  current=s.id;queue=list;qIndex=list.indexOf(s);currentSong=s;
  lyricsLines=[];lyricsFor=undefined;lyricsSynced=false;
  $('player').hidden=false;$('playerTitle').textContent=s.t;$('playerArtist').textContent=s.a;
@@ -875,6 +883,29 @@ $('cy').onclick=()=>{
   }catch(e){say('No se pudo conectar YouTube. '+e.message)}
  }}).requestAccessToken()};
 render();finishSpotify();
+
+const activityLabels={page_view:'Visita a la página',app_view:'Apertura de la app',search:'Búsqueda',song_added:'Canción añadida',play:'Reproducción',playlist_created:'Playlist creada',theme_change:'Cambio de tema'};
+function getActivity(){try{return JSON.parse(localStorage.ltActivity||'[]')}catch{return[]}}
+function trackActivity(type,label=''){
+ const events=getActivity();
+ events.unshift({type,label,at:new Date().toISOString()});
+ localStorage.ltActivity=JSON.stringify(events.slice(0,200));
+ renderActivity()}
+function renderActivity(){
+ const box=$('activitySummary'),list=$('activityList');
+ if(!box||!list)return;
+ const events=getActivity(),counts={};
+ events.forEach(e=>counts[e.type]=(counts[e.type]||0)+1);
+ box.textContent=events.length?Object.entries(counts).map(([type,n])=>(activityLabels[type]||type)+': '+n).join(' · '):'Todavía no hay actividad registrada.';
+ list.innerHTML='';
+ events.slice(0,10).forEach(e=>{
+  const li=document.createElement('li');
+  li.textContent=new Date(e.at).toLocaleString()+' — '+(activityLabels[e.type]||e.type)+(e.label?': '+e.label:'');
+  list.append(li)})}
+document.addEventListener('DOMContentLoaded',()=>{
+ renderActivity();
+ $('clearActivity').onclick=()=>{localStorage.removeItem('ltActivity');renderActivity()};
+ trackActivity(matchMedia('(display-mode: standalone)').matches?'app_view':'page_view')});
 
 let supabaseClient=null,currentUser=null,cloudSaveTimer;
 function accountSay(t){$('accountStatus').textContent=t}

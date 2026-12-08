@@ -69,3 +69,20 @@ drop trigger if exists on_auth_user_created on auth.users;
 create trigger on_auth_user_created
   after insert on auth.users
   for each row execute function public.handle_new_user();
+
+
+create table if not exists public.analytics_events (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid references auth.users(id) on delete set null,
+  event_type text not null,
+  label text,
+  source text check (source in ('web','app')),
+  created_at timestamptz not null default now()
+);
+alter table public.analytics_events enable row level security;
+drop policy if exists "insert own analytics" on public.analytics_events;
+create policy "insert own analytics" on public.analytics_events
+  for insert with check (user_id is null or auth.uid() = user_id);
+drop policy if exists "read own analytics" on public.analytics_events;
+create policy "read own analytics" on public.analytics_events
+  for select using (auth.uid() = user_id);
