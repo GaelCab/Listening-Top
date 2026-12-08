@@ -852,17 +852,21 @@ async function candidates(explore){
   return {...c,seeds:seedNames,bridge:seedNames.length>1,
    why:seedNames.length>1?'conecta '+seedNames.join(' + '):seedNames[0]}})
   .sort((a,b)=>b.score-a.score)}
-// Elige sin que el género mayoritario tape a los demás: puentes primero y
-// garantía de al menos una similar por cada gusto, empezando por el minoritario.
+// Elige sin que el género mayoritario tape a los demás: primero garantía
+// de una similar por cada gusto (minoritaro primero), luego puentes y rondas.
 function fill(pool,seconds,seedNames=[]){
  const out=[],count={};let total=0;
  const take=s=>{
   if(total>=seconds||out.some(x=>sameSong(x,s))||(count[s.aid]||0)>=3)return false;
   count[s.aid]=(count[s.aid]||0)+1;total+=s.sec;out.push(s);return true};
- for(const s of pool.filter(x=>x.bridge)){
-  if(total>=seconds/3)break;
-  take(s)}
  const names=seedNames.length?seedNames:[...new Set(pool.flatMap(s=>s.seeds||[]))];
+ // Garantía: cada gusto queda conectado antes de gastar el tiempo en puentes.
+ for(const name of names){
+  const next=pool.find(s=>(s.seeds||[]).includes(name)&&!out.some(x=>sameSong(x,s)));
+  if(next)take(next)}
+ for(const s of pool.filter(x=>x.bridge)){
+  if(total>=seconds*.55)break;
+  take(s)}
  let progressed=true;
  while(total<seconds&&progressed){
   progressed=false;
@@ -1375,7 +1379,7 @@ $('closePlayer').onclick=()=>{
  $('player').hidden=true;$('miniPlayer').hidden=true;current=undefined;currentSong=undefined;render()};
 function rows(list){const box=document.createElement('div');
  list.forEach(s=>{const d=document.createElement('div'),liked=st.likes.some(l=>sameSong(l,s));d.className='song'+(s.id===current?' on':'');
-  d.innerHTML=`<img alt="Reproducir" loading="lazy" decoding="async" tabindex="0" src="${esc(s.img)}"><div><strong>${esc(s.t)}</strong><br><span class="m">${esc(s.a)} · ${s.sec/60|0}:${String(s.sec%60).padStart(2,'0')}${s.why?' · por '+esc(s.why):''}</span></div><button type="button" aria-label="Reproducir"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></button><button class="${liked?'sel':''}" aria-label="Me gusta">♥</button><button aria-label="No me gusta">✕</button>`;
+  d.innerHTML=`<img alt="Reproducir" loading="lazy" decoding="async" tabindex="0" src="${esc(s.img)}"><div><strong>${esc(s.t)}</strong><br><span class="m">${esc(s.a)} · ${s.sec/60|0}:${String(s.sec%60).padStart(2,'0')}${s.why?(s.why.startsWith('conecta')?' · ':' · por ')+esc(s.why):''}</span></div><button type="button" aria-label="Reproducir"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></button><button class="${liked?'sel':''}" aria-label="Me gusta">♥</button><button aria-label="No me gusta">✕</button>`;
   const img=d.querySelector('img'),[playButton,y,n]=d.querySelectorAll('button');img.onclick=()=>play(s,list);img.onkeydown=e=>{if(e.key==='Enter')play(s,list)};playButton.onclick=()=>play(s,list);
   y.onclick=()=>{liked?st.likes=st.likes.filter(l=>!sameSong(l,s)):like(s);render()};
   n.onclick=()=>{st.no.push(s.id);for(const k of ['likes','list','found'])st[k]=st[k].filter(x=>x.id!==s.id);render()};box.append(d)});return box}
