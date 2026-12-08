@@ -340,6 +340,31 @@ button .ripple{position:absolute;border-radius:50%;pointer-events:none;backgroun
 @keyframes ripple{to{transform:scale(2.6);opacity:0}}
 button:disabled{opacity:.55;transform:none}
 @media(prefers-reduced-motion:reduce){button .ripple{display:none}}
+
+.lyrics{
+ max-height:380px;padding:28px 24px;border-radius:28px;
+ background:
+  radial-gradient(120% 90% at 15% 0%,color-mix(in srgb,var(--cover1,var(--dynamic)) 34%,transparent),transparent 55%),
+  radial-gradient(100% 80% at 90% 100%,color-mix(in srgb,var(--cover2,var(--dynamic2)) 26%,transparent),transparent 58%),
+  linear-gradient(160deg,rgba(255,255,255,.16),rgba(255,255,255,.04)),
+  color-mix(in srgb,var(--lyrics) 72%,transparent);
+ backdrop-filter:blur(22px) saturate(170%);-webkit-backdrop-filter:blur(22px) saturate(170%);
+ border:1px solid color-mix(in srgb,var(--cover1,var(--dynamic)) 32%,var(--line));
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 24px 54px var(--shadow);
+ mask-image:linear-gradient(transparent,#000 9%,#000 91%,transparent);
+ -webkit-mask-image:linear-gradient(transparent,#000 9%,#000 91%,transparent);
+ scrollbar-width:none}
+.lyrics::-webkit-scrollbar{display:none}
+.lyrics p{
+ margin:20px 0;font-size:1.28rem;line-height:1.35;font-weight:650;letter-spacing:-.01em;
+ color:color-mix(in srgb,var(--text) 38%,transparent);
+ transition:color .35s ease,transform .35s ease,opacity .35s ease,text-shadow .35s ease;
+ transform-origin:left center}
+.lyrics p:hover{color:color-mix(in srgb,var(--text) 72%,transparent)}
+.lyrics p.on{
+ color:var(--text);font-weight:850;transform:scale(1.045);
+ text-shadow:0 6px 28px color-mix(in srgb,var(--cover1,var(--dynamic)) 55%,transparent)}
+@media(max-width:700px){.lyrics{max-height:340px;padding:24px 20px}.lyrics p{font-size:1.22rem;margin:18px 0}}
 </style></head><body><main>
 <div class="topbar"><button type="button" id="openMenu" aria-label="Abrir menú" aria-expanded="false" aria-controls="sideMenu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v2H4zm0 5h16v2H4zm0 5h16v2H4z"/></svg></button><div><h1>Tu música,<br><em>a tu medida.</em></h1><p class="m">Mezcla y reordena canciones según tus gustos hasta llenar el tiempo que elijas.</p></div></div>
 <div id="menuOverlay" hidden></div>
