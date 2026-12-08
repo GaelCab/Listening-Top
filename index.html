@@ -799,22 +799,26 @@ async function fetchJson(url,options={},timeout=8000){
  finally{clearTimeout(timer)}}
 async function findVideoCandidates(s){
  if(String(s.id).startsWith('youtube:')&&s.ytOriginal)return [{videoId:s.ytOriginal,title:s.t}];
- if(Array.isArray(s.ytCandidatesV6)&&s.ytCandidatesV6.length)return s.ytCandidatesV6;
+ if(Array.isArray(s.ytCandidatesV7)&&s.ytCandidatesV7.length)return s.ytCandidatesV7;
  const artists=[...new Set(String(s.artists||s.a).split(',').map(x=>x.trim()).filter(Boolean))];
  const mainArtist=cleanArtist(artists[0]||s.a),title=cleanTitle(s.t);
- const queries=[
+ const aliasArtist=mainArtist.replace(/\d+$/,'').trim();
+ const plainTitle=title.replace(/[-_]+/g,' ');
+ const queries=[...new Set([
   '"'+mainArtist+'" "'+title+'"',
   mainArtist+' - '+title,
   title+' '+mainArtist,
+  aliasArtist+' - '+title,
+  aliasArtist+' '+plainTitle,
+  title+' '+aliasArtist,
   mainArtist+' '+title+' official music video',
   mainArtist+' '+title+' video oficial',
   mainArtist+' '+title+' Topic',
-  title+' - '+mainArtist,
-  '"'+title+'" '+mainArtist+' audio',
-  title+' '+mainArtist+' audio oficial'];
+  s.alb?mainArtist+' '+title+' '+s.alb:'',
+  s.alb?aliasArtist+' '+plainTitle+' '+s.alb:''].filter(Boolean))];
  const instances=['https://yt.chocolatemoo53.com','https://inv.nadeko.net','https://invidious.privacyredirect.com','https://invidious.nerdvpn.de'];
  const batches=[];
- const searchInstance=async instance=>Promise.all(queries.slice(0,6).map(async query=>{
+ const searchInstance=async instance=>Promise.all(queries.slice(0,9).map(async query=>{
   try{
    const r=await fetchJson(instance+'/api/v1/search?'+new URLSearchParams({q:query,type:'video',page:'1'}),{},4500);
    return r.ok?await r.json():[];
@@ -830,7 +834,9 @@ async function findVideoCandidates(s){
   if(x.type!=='video'||!x.videoId||seen.has(x.videoId))continue;
   seen.add(x.videoId);all.push(x)}
  const wantedTitle=compactSearch(title);
- const wantedArtists=artists.map(a=>compactSearch(cleanArtist(a))).filter(Boolean);
+ const wantedArtists=[...new Set(artists.flatMap(a=>{
+  const clean=cleanArtist(a),alias=clean.replace(/\d+$/,'').trim();
+  return [compactSearch(clean),compactSearch(alias)]}).filter(x=>x.length>=3))];
  const scored=all.map(x=>{
   const rawTitle=String(x.title||'');
   const stripped=rawTitle
@@ -880,8 +886,8 @@ async function findVideoCandidates(s){
    else if(diff>25)score-=120;
   }
   return {...x,score,exactTitle,exactArtist,titleRatio,allTitleWords}}).sort((a,b)=>b.score-a.score);
- const candidates=scored.filter(x=>(x.exactTitle&&x.exactArtist)||(x.exactArtist&&x.titleRatio>=.88)||(x.exactTitle&&x.score>=1200)).slice(0,4).map(x=>({videoId:x.videoId,title:x.title}));
- if(candidates.length){s.ytCandidatesV6=candidates;s.ytExactV5=candidates[0].videoId;s.ytTitle=candidates[0].title;return candidates}
+ const candidates=scored.filter(x=>(x.exactTitle&&x.exactArtist)||(x.exactArtist&&x.titleRatio>=.88)||(x.exactTitle&&x.score>=1200)||(x.exactTitle&&s.sec&&x.lengthSeconds&&Math.abs(x.lengthSeconds-s.sec)<=3)).slice(0,4).map(x=>({videoId:x.videoId,title:x.title}));
+ if(candidates.length){s.ytCandidatesV7=candidates;s.ytExactV5=candidates[0].videoId;s.ytTitle=candidates[0].title;return candidates}
  return []}
 async function findVideo(s){const c=await findVideoCandidates(s);return c[0]?.videoId||''}
 function loadYouTubeApi(){
