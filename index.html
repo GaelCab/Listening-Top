@@ -742,20 +742,6 @@ function setDynamicColor(src){
    root.setProperty('--cover3',rgb(picked[2]));
    root.setProperty('--dynamic',rgb(picked[1]));
    root.setProperty('--dynamic2',rgb(picked[2]));
-   root.setProperty('--accent',rgb(picked[1]));
-   root.setProperty('--accent2',rgb(picked[2]));
-   const lum=(0.2126*picked[0].r+0.7152*picked[0].g+0.0722*picked[0].b)/255;
-   const light=lum>0.58;
-   root.setProperty('--bg',rgb(picked[0]));
-   root.setProperty('--text',light?'#111318':'#f7f7fa');
-   root.setProperty('--muted',light?'#3f4652':'#c9c9d4');
-   root.setProperty('--line',light?'#00000024':'#ffffff24');
-   root.setProperty('--panel',light?`linear-gradient(145deg,rgba(255,255,255,.72),rgba(${picked[0].r},${picked[0].g},${picked[0].b},.82))`:`linear-gradient(145deg,rgba(${picked[0].r},${picked[0].g},${picked[0].b},.78),rgba(10,10,16,.72))`);
-   root.setProperty('--glass',light?'#0000000d':'#ffffff12');
-   root.setProperty('--hover',light?'#00000014':'#ffffff1a');
-   root.setProperty('--dropdown',light?'#fffffff2':'#17171ff2');
-   root.setProperty('--lyrics',light?'#ffffffcc':'#0f1115');
-   root.setProperty('--shadow',light?'#0003':'#0007');
   }catch{}};
  img.src=src}
 async function play(s,list){trackActivity('play',s.t+' · '+s.a);
