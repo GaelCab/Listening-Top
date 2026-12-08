@@ -94,16 +94,24 @@ function fill(pool,seconds){
   if(seen.has(k)||(count[s.aid]||0)>=max)continue;
   seen.add(k);count[s.aid]=(count[s.aid]||0)+1;total+=s.sec;out.push(s)}
  return out}
-async function run(explore){
+async function run(explore,restart=false){
  if(busy)return;if(!st.likes.length)return say('Primero añade una canción.');
- busy=true;say('Analizando tus gustos…');
- try{const pool=await candidates(explore);
+ busy=true;say(restart?'Reiniciando tu playlist…':'Analizando tus gustos…');
+ try{let pool=await candidates(explore);
+  if(restart)pool=pool.map(s=>({...s,score:s.score*(.7+Math.random()*.7)})).sort((a,b)=>b.score-a.score);
   if(explore){st.found=fill(pool,2400);tab='Explorar'}
   else{const mins=+$('len').value,seeds=fill(st.likes.slice().reverse(),mins*30);
    st.list=[...seeds,...fill(pool,mins*60-seeds.reduce((n,s)=>n+s.sec,0))];tab='Playlist'}
   const got=Math.round((explore?st.found:st.list).reduce((n,s)=>n+s.sec,0)/60);
-  say(pool.length?'Listo: '+got+' minutos de música.':'No hubo resultados. Revisa tu conexión o añade otra canción.');render()
+  say(pool.length?(restart?'Playlist reiniciada con tus mismas canciones base: ':'Listo: ')+got+' minutos de música.':'No hubo resultados. Revisa tu conexión o añade otra canción.');render()
  }finally{busy=false}}
+function restartPlaylist(){run(false,true)}
+function deletePlaylistAndSongs(){
+ if(busy||!st.list.length)return;
+ if(!confirm('¿Borrar la playlist y las canciones que añadiste?'))return;
+ st={likes:[],list:[],found:[],no:[]};tab='Playlist';current=undefined;
+ $('dock').hidden=true;$('dock').innerHTML='';$('q').value='';$('bulk').value='';
+ render();say('Playlist y canciones borradas. Añade una canción para empezar de nuevo.')}
 async function addText(text){
  const s=/^https?:/i.test(text)?await fromLink(text):await find(text);
  if(s)like(s);
@@ -145,7 +153,13 @@ function render(){
  try{localStorage.lt=JSON.stringify(st)}catch{}
  $('nav').innerHTML='';['Playlist','Explorar','Mis gustos'].forEach(n=>{const b=document.createElement('button');b.textContent=n;b.className=n===tab?'sel':'';b.onclick=()=>{tab=n;render()};$('nav').append(b)});
  const v=$('view');v.innerHTML='';
- if(tab==='Playlist')v.append(st.list.length?rows(st.list):'Tu playlist aparecerá aquí.');
+ if(tab==='Playlist'){
+  if(st.list.length){
+   const controls=document.createElement('div');controls.className='row';
+   const restart=document.createElement('button');restart.textContent='Reiniciar playlist';restart.className='pri';restart.onclick=restartPlaylist;
+   const remove=document.createElement('button');remove.textContent='Borrar playlist y canciones';remove.onclick=deletePlaylistAndSongs;
+   controls.append(restart,remove);v.append(controls,rows(st.list));
+  }else v.append('Tu playlist aparecerá aquí.')}
  else if(tab==='Explorar'){const b=document.createElement('button');b.textContent='Descubrir artistas nuevos';b.className='pri';b.onclick=()=>run(true);v.append(b,rows(st.found))}
  else{const t=taste();v.innerHTML=t.slice(0,6).map(x=>{const p=Math.round(x.n/st.likes.length*100);return `<p>${esc(x.name)} <span class="m">${p}%</span></p><div class="meter"><i style="width:${p}%"></i></div>`}).join('');
   if(t.length){const mins=st.likes.reduce((n,s)=>n+s.sec,0)/st.likes.length/60;v.insertAdjacentHTML('beforeend',`<div class="row"><span class="chip">${t.length} artistas</span><span class="chip">canciones de ${mins.toFixed(1)} min en promedio</span></div>`)}
