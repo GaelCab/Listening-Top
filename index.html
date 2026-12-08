@@ -508,7 +508,7 @@ async function fetchJson(url,options={},timeout=8000){
  finally{clearTimeout(timer)}}
 async function findVideo(s){
  if(String(s.id).startsWith('youtube:')&&s.ytOriginal)return s.ytOriginal;
- if(s.ytExactV2)return s.ytExactV2;
+ if(s.ytExactV3)return s.ytExactV3;
  const artists=[...new Set(String(s.artists||s.a).split(',').map(x=>x.trim()).filter(Boolean))];
  const mainArtist=cleanArtist(artists[0]||s.a),title=cleanTitle(s.t);
  const queries=[
@@ -531,6 +531,17 @@ async function findVideo(s){
    }catch{return[]}}));
   batches.push(...instanceBatches);
   if(instanceBatches.flat().some(x=>x.type==='video'&&x.videoId))break;
+ }
+ const pipedInstances=['https://pipedapi.kavin.rocks','https://pipedapi.adminforge.de','https://api.piped.yt'];
+ for(const instance of pipedInstances){
+  try{
+   const r=await fetchJson(instance+'/search?'+new URLSearchParams({q:mainArtist+' '+title,filter:'videos'}),{},7000);
+   if(!r.ok)continue;
+   const data=await r.json();
+   const items=(data.items||[]).filter(x=>x.type==='stream'&&x.url).map(x=>({
+    type:'video',videoId:String(x.url).split('v=')[1],title:x.title,author:x.uploaderName,lengthSeconds:x.duration}));
+   if(items.length){batches.push(items);break}
+  }catch{}
  }
  const seen=new Set(),all=[];
  for(const x of batches.flat()){
@@ -562,13 +573,13 @@ async function findVideo(s){
   else if(exactArtist&&allTitleWords)score+=650;
   else if(exactArtist)score+=250;
   score+=titleRatio*180;
-  if(/official music video|video musical oficial/.test(normText(rawTitle)))score+=45;
-  else if(/video oficial|official video/.test(normText(rawTitle)))score+=38;
-  else if(/music video|video musical/.test(normText(rawTitle)))score+=28;
-  else if(/official|oficial/.test(normText(rawTitle)))score+=14;
+  if(/official music video|video musical oficial/.test(normText(rawTitle)))score+=260;
+  else if(/video oficial|official video/.test(normText(rawTitle)))score+=220;
+  else if(/music video|video musical/.test(normText(rawTitle)))score+=160;
+  else if(/official|oficial/.test(normText(rawTitle)))score+=70;
   if(/vevo/.test(normText(x.author)))score+=12;
-  if(/lyric video|video con letra|\bletra\b/.test(normText(rawTitle)))score-=35;
-  if(/\baudio\b/.test(normText(rawTitle)))score-=12;
+  if(/lyric video|video con letra|\bletra\b/.test(normText(rawTitle)))score-=260;
+  if(/\baudio\b/.test(normText(rawTitle)))score-=80;
   if(/cover|karaoke|tribute|reaction|reaccion|sped up|slowed|remix|nightcore/.test(normText(rawTitle)))score-=250;
   if(/live|en vivo|concert|concierto|unplugged|session|sesion/.test(normText(rawTitle)))score-=180;
   if(x.lengthSeconds&&s.sec){
@@ -585,7 +596,7 @@ async function findVideo(s){
   (best.exactTitle&&best.exactArtist)||
   (best.exactArtist&&best.titleRatio>=.88)||
   (best.exactTitle&&best.score>=1200));
- if(acceptable){s.ytExactV2=best.videoId;s.ytTitle=best.title;return s.ytExactV2}
+ if(acceptable){s.ytExactV3=best.videoId;s.ytTitle=best.title;return s.ytExactV3}
  return ''}
 function loadYouTubeApi(){
  return new Promise(resolve=>{
@@ -643,6 +654,17 @@ async function lrclibLyrics(s){
    if(r.ok){const data=await r.json();if(data.syncedLyrics||data.plainLyrics)return data}
   }catch{}}
  const queries=[s.a+' '+s.t,cleanArtist(s.a)+' '+cleanTitle(s.t),cleanTitle(s.t)];
+ const pipedInstances=['https://pipedapi.kavin.rocks','https://pipedapi.adminforge.de','https://api.piped.yt'];
+ for(const instance of pipedInstances){
+  try{
+   const r=await fetchJson(instance+'/search?'+new URLSearchParams({q:mainArtist+' '+title,filter:'videos'}),{},7000);
+   if(!r.ok)continue;
+   const data=await r.json();
+   const items=(data.items||[]).filter(x=>x.type==='stream'&&x.url).map(x=>({
+    type:'video',videoId:String(x.url).split('v=')[1],title:x.title,author:x.uploaderName,lengthSeconds:x.duration}));
+   if(items.length){batches.push(items);break}
+  }catch{}
+ }
  const seen=new Set(),all=[];
  for(const q of queries){
   try{
