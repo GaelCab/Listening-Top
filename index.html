@@ -210,6 +210,22 @@ button{
 }
 @media(prefers-reduced-motion:reduce){body::before{animation:none!important}}
 html.aurora-static body::before{animation:none!important}
+
+/* Interfaz suave tipo red social */
+main{max-width:1040px}
+.panel,#player{border-radius:34px;padding:22px}
+button,input,textarea{border-radius:999px}
+textarea{border-radius:24px}
+.searchBox{padding:8px 10px 8px 20px;box-shadow:inset 0 1px 0 rgba(255,255,255,.72),0 18px 42px var(--shadow)}
+.searchBox:focus-within{transform:translateY(-1px);box-shadow:inset 0 1px 0 rgba(255,255,255,.82),0 0 0 4px color-mix(in srgb,var(--accent) 20%,transparent),0 22px 48px var(--shadow)}
+#suggestions{border-radius:28px;padding:8px}
+.suggestion{border-radius:20px;padding:10px}
+.song{border-radius:22px;padding:10px}
+.song img,.suggestion img{border-radius:16px}
+nav{position:sticky;bottom:14px;z-index:35;justify-content:center;padding:6px;border-radius:999px;background:linear-gradient(145deg,rgba(255,255,255,.24),rgba(255,255,255,.07)),color-mix(in srgb,var(--surface) 52%,transparent);backdrop-filter:blur(20px) saturate(170%);-webkit-backdrop-filter:blur(20px) saturate(170%);border:1px solid rgba(255,255,255,.34);box-shadow:inset 0 1px 0 rgba(255,255,255,.66),0 18px 42px var(--shadow)}
+nav button{padding:10px 16px}
+*{scroll-behavior:smooth}
+@media(max-width:700px){main{padding:22px 14px 36px}.panel,#player{padding:18px;border-radius:28px}}
 </style></head><body><main>
 <div class="topbar"><button type="button" id="openMenu" aria-label="Abrir menú" aria-expanded="false" aria-controls="sideMenu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v2H4zm0 5h16v2H4zm0 5h16v2H4z"/></svg></button><div><h1>Tu música,<br><em>a tu medida.</em></h1><p class="m">Mezcla y reordena canciones según tus gustos hasta llenar el tiempo que elijas.</p></div></div>
 <div id="menuOverlay" hidden></div>
@@ -517,6 +533,7 @@ function closeSuggestions(){
  $('suggestions').hidden=true;$('suggestions').innerHTML='';
  $('searchQ').setAttribute('aria-expanded','false');suggestionItems=[];suggestionIndex=-1}
 function chooseSuggestion(s){
+ try{const recent=JSON.parse(localStorage.ltRecentSearches||'[]');localStorage.ltRecentSearches=JSON.stringify([s.t+' · '+s.a,...recent.filter(x=>x!==s.t+' · '+s.a)].slice(0,6))}catch{}
  like(s);$('searchQ').value='';closeSuggestions();render();
  say('Añadida: '+s.t+' de '+s.a)}
 function renderSuggestions(items,artist=null){
@@ -557,7 +574,7 @@ $('searchQ').addEventListener('input',()=>{
  const box=$('suggestions');
  if($('searchQ').value.trim().length>=2){box.innerHTML='<div class="m" style="padding:10px">Buscando la coincidencia exacta…</div>';box.hidden=false}
  else closeSuggestions();
- suggestionTimer=setTimeout(updateSuggestions,220)});
+ suggestionTimer=setTimeout(updateSuggestions,120)});
 $('searchQ').addEventListener('keydown',e=>{
  const buttons=[...$('suggestions').querySelectorAll('.suggestion')];
  if(e.key==='Escape')closeSuggestions();
